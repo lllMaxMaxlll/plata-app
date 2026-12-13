@@ -123,10 +123,12 @@ export function formatRegistered(params: {
   category: string
   note: string
   balance: number
+  /** Primera línea; cambia según por dónde entró el gasto. */
+  title?: string
 }): string {
-  const { amount, account, category, note, balance } = params
+  const { amount, account, category, note, balance, title = "✅ Gasto registrado" } = params
   return [
-    "✅ Gasto registrado",
+    title,
     "",
     `${formatCurrency(amount, account.currency)} · ${category}`,
     note ? `“${note}”` : null,

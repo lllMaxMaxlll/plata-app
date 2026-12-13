@@ -300,3 +300,37 @@ export function parseExpenseMessage(text: string, accounts: Account[]): ParseRes
 
   return { status: "ok", amount: amount.value, account: account.candidates[0], note }
 }
+
+/** Marca de las líneas que arma la app, no el usuario. */
+const LINE_MARK = "💳"
+const LINE_SEPARATOR = " · "
+
+/**
+ * Escribe un gasto que no llegó tipeado, como uno de Wallet, como una línea
+ * para el chat de Telegram: "💳 12345,67 · CARREFOUR".
+ *
+ * Cuando hay que preguntar la cuenta, los botones reconstruyen el gasto
+ * releyendo esta línea, igual que con un mensaje del usuario. No la relee
+ * `parseExpenseMessage`: buscaría cuentas dentro del comercio y le sacaría
+ * palabras ("Banco", "Efectivo", "Mercado Pago"), y un comercio como "Mil
+ * Sabores" multiplicaría el monto. La lee `readExpenseLine`, que entiende
+ * sólo este formato.
+ */
+export function formatExpenseLine(amount: number, note: string): string {
+  const value = Number.isInteger(amount) ? String(amount) : amount.toFixed(2).replace(".", ",")
+  const cleanNote = note.replace(/\s+/g, " ").trim()
+  return cleanNote ? `${LINE_MARK} ${value}${LINE_SEPARATOR}${cleanNote}` : `${LINE_MARK} ${value}`
+}
+
+/** Lee una línea de `formatExpenseLine`. `null` si no es una. */
+export function readExpenseLine(text: string): { amount: number; note: string } | null {
+  if (!text.startsWith(LINE_MARK)) return null
+  const body = text.slice(LINE_MARK.length).trim()
+  const at = body.indexOf(LINE_SEPARATOR)
+  const rawAmount = at === -1 ? body : body.slice(0, at)
+  const note = at === -1 ? "" : body.slice(at + LINE_SEPARATOR.length).trim().slice(0, MAX_NOTE_LENGTH)
+
+  const amount = toNumber(rawAmount.trim())
+  if (amount === null || !(amount > 0) || amount > MAX_AMOUNT) return null
+  return { amount, note }
+}
