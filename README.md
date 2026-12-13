@@ -142,6 +142,67 @@ Tres cosas del diseño que conviene tener presentes:
 Un gasto cargado por Telegram aparece en la búsqueda semántica recién la próxima
 vez que abrís la app, que es cuando el cliente indexa lo que falta.
 
+#### Pagos con Apple Wallet (atajo de iOS)
+
+Cada pago con una tarjeta de Apple Wallet se puede registrar solo. Lo dispara
+la automatización "Transacción" de Atajos (iOS 17 o posterior), que llama a
+`/api/wallet` con el importe, el comercio y la tarjeta. Usa la misma sesión de
+Supabase que el bot y, si el bot está configurado, avisa por Telegram de cada
+pago registrado.
+
+**1.** Cargá el secreto del atajo (`openssl rand -hex 32`) y, si hace falta, el
+mapeo de tarjetas:
+
+```bash
+npx wrangler secret put WALLET_WEBHOOK_SECRET
+# Opcional, sólo si el nombre de la tarjeta en Wallet no contiene el de la cuenta:
+npx wrangler secret put WALLET_CARD_ACCOUNTS   # ej.: {"Visa Débito": "ARQ"}
+```
+
+La cuenta se busca así: el campo `account` del atajo si lo mandás, después
+`WALLET_CARD_ACCOUNTS`, y por último el nombre de la tarjeta contra el de las
+cuentas. Una tarjeta "ARQ Visa" encuentra sola la cuenta "ARQ".
+
+**2.** En el iPhone: **Atajos → Automatización → + → Transacción**.
+
+- **Tarjetas:** las que querés registrar (por ejemplo ARQ).
+- **Comercio y categorías:** todas.
+- Elegí **Ejecutar inmediatamente** y desactivá **Notificar al ejecutarse**.
+
+**3.** Como acción, **Obtener contenido de URL**:
+
+- **URL:** `https://<tu-dominio>/api/wallet`
+- **Método:** `POST`
+- **Encabezados:** `Authorization` = `Bearer <WALLET_WEBHOOK_SECRET>`
+- **Cuerpo de la solicitud:** JSON, con tres campos de texto, cada uno con su
+  variable de la transacción:
+  - `amount` → *Importe*
+  - `merchant` → *Comercio*
+  - `card` → *Tarjeta o pase*
+
+**4.** (Opcional) Agregá **Mostrar notificación** con el *Contenido de la
+URL*. La respuesta es una frase para leer, del tipo `✅ ARS $12.346 en
+Carrefour · Supermercado · ARQ`. Si el bot de Telegram está configurado, cada
+pago ya llega también por ahí, así que con uno de los dos alcanza.
+
+Para probarlo sin pagar, tocá ▶︎ en el editor del atajo: las variables llegan
+vacías y la notificación debería decir que no llegó el importe. Los nombres de
+las opciones y variables de Atajos pueden variar según la versión de iOS. Si
+el primer pago real falla, la respuesta repite lo que recibió.
+
+Cómo resuelve los casos raros:
+
+| Caso | Qué hace |
+| --- | --- |
+| La tarjeta no lleva a una cuenta clara | Te pregunta la cuenta por Telegram, con botones |
+| Mismo monto, comercio y cuenta en menos de 90 s | No lo duplica, porque Atajos a veces dispara dos veces. Es un control de buena fe, no atómico |
+| Compra en otra moneda (€, R$, US$ en una cuenta en pesos) | No la registra y avisa: hay que cargarla con el tipo de cambio |
+| Reintegro (importe negativo) | Lo ignora |
+| Saldo insuficiente en la cuenta | No lo registra y avisa con el mensaje del RPC |
+
+El importe llega con el formato regional del teléfono, y se aceptan tanto
+`$ 1.234,56` como `$1,234.56`.
+
 ### 7. Compilar para Producción
 Para validar y generar una compilación optimizada:
 ```bash
