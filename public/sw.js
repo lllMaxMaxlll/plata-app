@@ -46,7 +46,7 @@ const STATIC_LIMIT = 400
 
 // Con una red que "anda pero no anda" esperar al fetch deja la pantalla en
 // blanco: pasado este tiempo, si hay copia guardada, se muestra esa.
-const NAVIGATION_TIMEOUT_MS = 3500
+const NAVIGATION_TIMEOUT_MS = 800
 
 const STATIC_URL = /\/_next\/static\/[^"'\s)\\]+/g
 
