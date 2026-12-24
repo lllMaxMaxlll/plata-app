@@ -29,6 +29,8 @@ export interface IncomingUpdate {
   text: string
   /** Sólo en callbacks: la cuenta que eligió con el botón. */
   chosenAccountId?: string
+  /** Sólo en callbacks de un movimiento por correo: el `callback_data` entero. */
+  mailCallback?: string
   /** Sólo en callbacks: hay que contestarle a Telegram que recibimos el tap. */
   callbackQueryId?: string
   /** El mensaje del usuario, para responderle citándolo. */
@@ -82,6 +84,18 @@ export function readUpdate(update: unknown): IncomingUpdate | null {
     const data = callback.data
     const original = callback.message?.reply_to_message
     if (typeof chatId !== "number" || typeof data !== "string") return null
+    // Los botones de los movimientos por correo no citan ningún mensaje: todo
+    // lo que hace falta está en la base, bajo el id que trae el botón.
+    if (data.startsWith("m:")) {
+      return {
+        chatId,
+        text: "",
+        mailCallback: data,
+        callbackQueryId: typeof callback.id === "string" ? callback.id : undefined,
+        keyboardMessageId:
+          typeof callback.message?.message_id === "number" ? callback.message.message_id : undefined,
+      }
+    }
     if (!data.startsWith(ACCOUNT_CALLBACK)) return null
     // Sin el mensaje citado no podemos reconstruir el monto ni la nota. Pasa si
     // el usuario toca un botón de un mensaje viejo que Telegram ya no expande.

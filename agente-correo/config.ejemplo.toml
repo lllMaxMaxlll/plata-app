@@ -1,0 +1,33 @@
+# Copiar a ~/.config/plata-correo/config.toml y hacerle chmod 600.
+
+url = "https://<tu-dominio>/api/mail"
+# El mismo valor que el secret MAIL_INGEST_SECRET del Worker.
+secreto = "<openssl rand -hex 32>"
+
+perfil = "/home/<usuario>/.thunderbird/<perfil>"
+# Los correos anteriores a este día se ignoran.
+desde = "2026-01-01"
+
+# Tu nombre completo: distingue un envío a otra cuenta tuya de uno a otra persona.
+titular = "Nombre Segundo Apellido"
+# Una transferencia de BBVA hacia este CVU es plata que entra a ARQ.
+cvu_arq = "0000000000000000000000"
+# Cargo de servicio de BusPlus: no figura en el pasaje.
+cargo_busplus = 0.05
+
+# Los nombres tal como figuran en la app.
+[cuentas]
+arq_ars = "ARQ"
+arq_usd = "ARQ Dólares"
+bbva = "BBVA"
+busplus = "Mercado Pago"
+
+# Rutas relativas al perfil. `autenticador` es quién recibe ese correo: define
+# en qué encabezado se confía para descartar remitentes falsos.
+[[buzon]]
+ruta = "ImapMail/imap.mail.me.com/INBOX"
+autenticador = "icloud"
+
+[[buzon]]
+ruta = "ImapMail/imap.gmail.com/INBOX"
+autenticador = "gmail"

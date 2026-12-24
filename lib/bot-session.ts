@@ -152,7 +152,7 @@ async function pickCategory(note: string, allowed: string[]): Promise<string> {
 }
 
 export type RegisterResult =
-  | { ok: true; category: string; balance: number }
+  | { ok: true; category: string; balance: number; transactionId: string | null }
   /** El mensaje del RPC, ya escrito en castellano y para leer. */
   | { ok: false; error: string }
 
@@ -175,7 +175,7 @@ export async function writeExpense(
   note: string,
   category: string
 ): Promise<RegisterResult> {
-  const { error } = await supabase.rpc("create_transaction", {
+  const { data, error } = await supabase.rpc("create_transaction", {
     p_type: "expense",
     p_amount: amount,
     p_account_id: account.id,
@@ -190,7 +190,12 @@ export async function writeExpense(
   }
 
   const balance = await readBalance(supabase, account.id)
-  return { ok: true, category, balance: balance ?? account.balance - amount }
+  return {
+    ok: true,
+    category,
+    balance: balance ?? account.balance - amount,
+    transactionId: data?.id ?? null,
+  }
 }
 
 /** Categoriza y registra un gasto. */

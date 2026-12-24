@@ -1,0 +1,9 @@
+[Unit]
+Description=Revisa el correo para PLATA cada 5 minutos
+
+[Timer]
+OnStartupSec=2min
+OnUnitInactiveSec=5min
+
+[Install]
+WantedBy=timers.target

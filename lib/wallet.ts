@@ -227,3 +227,78 @@ function containsWords(text: string, phrase: string): boolean {
 
 /** Cuánto tiempo atrás buscamos un gasto idéntico antes de registrar. */
 export const DUPLICATE_WINDOW_MS = 90_000
+
+/** Tope de los nombres de tarjeta, igual que el check de `wallet_cards`. */
+export const MAX_CARD_NAME = 120
+
+/**
+ * La clave con la que se reconoce una tarjeta en `wallet_cards`: la misma
+ * normalización que usa `resolveWalletAccount`, así un vínculo guardado
+ * encaja con la búsqueda sin importar mayúsculas ni acentos.
+ */
+export function cardKey(name: string): string {
+  return normalizeText(name).slice(0, MAX_CARD_NAME)
+}
+
+/** Cómo terminó una llamada al atajo; es el enum `wallet_event_status`. */
+export type WalletEventStatus =
+  | "registered"
+  | "asked"
+  | "duplicate"
+  | "refund"
+  | "foreign"
+  | "currency_mismatch"
+  | "invalid"
+  | "no_account"
+  | "failed"
+
+/** Etiqueta corta y tono de cada estado, para la bitácora del perfil. */
+export const WALLET_STATUS_LABELS: Record<WalletEventStatus, { label: string; tone: "ok" | "warn" | "error" | "muted" }> = {
+  registered: { label: "Registrado", tone: "ok" },
+  asked: { label: "Preguntado", tone: "warn" },
+  duplicate: { label: "Duplicado", tone: "muted" },
+  refund: { label: "Reintegro", tone: "muted" },
+  foreign: { label: "Otra moneda", tone: "warn" },
+  currency_mismatch: { label: "Moneda distinta", tone: "warn" },
+  invalid: { label: "Inválido", tone: "error" },
+  no_account: { label: "Sin cuenta", tone: "error" },
+  failed: { label: "Falló", tone: "error" },
+}
+
+/** Lo que la ruta decidió, antes de convertirlo en respuesta y en bitácora. */
+export interface WalletOutcome {
+  status: WalletEventStatus
+  /** La frase para el iPhone (y para la bitácora). */
+  message: string
+  http: number
+  amount?: number
+  accountId?: string
+  transactionId?: string
+}
+
+/**
+ * Arma la fila de `wallet_events`. Recorta todo a los topes de la tabla: un
+ * texto largo de más no debería hacer fallar el registro de la llamada.
+ */
+export function walletEventRow(raw: unknown, outcome: WalletOutcome) {
+  const body = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {}
+  const text = (max: number, ...keys: string[]): string | null => {
+    for (const key of keys) {
+      const value = body[key]
+      if (typeof value === "string" && value.trim()) return value.trim().slice(0, max)
+      if (typeof value === "number" && Number.isFinite(value)) return String(value).slice(0, max)
+    }
+    return null
+  }
+
+  return {
+    status: outcome.status,
+    card: text(200, "card", "tarjeta"),
+    merchant: text(200, "merchant", "comercio"),
+    amount_raw: text(100, "amount", "importe", "monto"),
+    amount: outcome.amount ?? null,
+    account_id: outcome.accountId ?? null,
+    transaction_id: outcome.transactionId ?? null,
+    message: outcome.message.slice(0, 1000),
+  }
+}

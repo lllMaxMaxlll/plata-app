@@ -33,6 +33,8 @@ export const ROUTES = {
   vehicles: { href: "/vehicles", label: "Vehículos", parent: "/plata" },
 
   dueItems: { href: "/dashboard/vencimientos", label: "Vencimientos", parent: "/agenda" },
+
+  wallet: { href: "/wallet", label: "Pagos con Wallet", parent: "/profile" },
 } as const satisfies Record<string, AppRoute>
 
 export type RouteKey = keyof typeof ROUTES
@@ -44,7 +46,7 @@ export const NAV_GROUPS: { tab: typeof TABS[number]; children: RouteKey[] }[] = 
   { tab: 'home', children: ['activity', 'search'] },
   { tab: 'plata', children: ['accounts', 'analytics', 'stocks', 'projections', 'vehicles'] },
   { tab: 'agenda', children: ['dueItems'] },
-  { tab: 'profile', children: [] },
+  { tab: 'profile', children: ['wallet'] },
 ]
 export function vehicleServiceHref(vehicleId: string) {
   return `${ROUTES.vehicles.href}?${new URLSearchParams({ vehicle: vehicleId, action: 'service' })}`

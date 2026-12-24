@@ -203,6 +203,61 @@ Cómo resuelve los casos raros:
 El importe llega con el formato regional del teléfono, y se aceptan tanto
 `$ 1.234,56` como `$1,234.56`.
 
+**Panel en la app: Yo → Pagos con Wallet** (`/wallet`)
+
+- **Tarjetas:** cada tarjeta aparece sola la primera vez que pagás con ella, y
+  ahí elegís a qué cuenta va. También podés agregarla antes de usarla, o
+  borrarla: si volvés a pagar con ella, reaparece sin vincular. El vínculo del
+  panel gana sobre `WALLET_CARD_ACCOUNTS`, y el campo `account` del atajo, si
+  lo mandás, gana sobre los dos.
+- **Bitácora:** una fila por cada llamada que pasó el secreto, con cómo
+  terminó, paginada desde la base. Las que no pasan el secreto no se guardan,
+  porque no hay a qué usuario asignarlas.
+
+Necesita la migración `supabase/migrations/20261213120000_wallet_cards.sql`.
+Sin ella, el atajo sigue registrando pagos igual (las tarjetas y la bitácora
+son accesorias) y el panel avisa que falta aplicarla. Las dos tablas las
+escribe la sesión del bot, así que el panel muestra los datos del usuario de
+`TELEGRAM_BOT_SUPABASE_EMAIL`.
+
+#### Movimientos por correo (agente en la notebook)
+
+`agente-correo/` es un programa en Rust que lee los correos que Thunderbird ya
+bajó y manda los pagos a `/api/mail`. No necesita la contraseña de ningún correo
+ni toca los mensajes.
+
+| Correo | Qué hace |
+| --- | --- |
+| ARQ, "You sent…" | Pregunta por Telegram a qué cuenta fue, o si fue un gasto y de qué categoría |
+| BBVA, transferencia hacia ARQ | Pregunta de qué ingreso es (Salario, etc.) o si salió de otra cuenta |
+| BBVA, transferencia a otro destino o extracción | Pregunta a dónde fue |
+| Uber y Uber One | Lo registra solo, con la cuenta que figura en el recibo |
+| BusPlus | Lo registra solo: el total del PDF más el 5 % de cargo de servicio |
+
+Los viajes de $0 (cancelados) se ignoran. Si un gasto no se puede registrar, por
+ejemplo por saldo insuficiente, también pregunta.
+
+- **Un correo no se carga dos veces:** `mail_movements` guarda una fila única por
+  correo, y resolverla y crear el movimiento es una sola transacción. Lo que sí
+  puede duplicarse es un gasto que además cargues a mano.
+- **Un remitente falso no alcanza:** el servidor que recibió el correo tiene que
+  haber confirmado el dominio (DMARC).
+- **Funciona con la notebook prendida y Thunderbird abierto.** Lo que llegó
+  mientras tanto se manda cuando vuelve.
+
+Puesta en marcha:
+
+1. Aplicá `supabase/migrations/20261223120000_mail_movements.sql`.
+2. Cargá `MAIL_INGEST_SECRET` como secret del Worker (`openssl rand -hex 32`) y
+   desplegá. Tiene que estar registrado el webhook de Telegram con
+   `callback_query`: sin él, los botones no hacen nada.
+3. Copiá `agente-correo/config.ejemplo.toml` a `~/.config/plata-correo/config.toml`,
+   completalo y hacele `chmod 600`.
+4. `./agente-correo/instalar.sh`
+5. `plata-correo revisar` muestra lo que mandaría, sin mandar nada.
+6. `systemctl --user enable --now plata-correo.timer` lo deja corriendo cada 5
+   minutos. El registro: `journalctl --user -u plata-correo`.
+
 ### 7. Compilar para Producción
 Para validar y generar una compilación optimizada:
 ```bash

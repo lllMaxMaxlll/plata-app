@@ -9,6 +9,8 @@ import {
 } from "@/lib/telegram"
 import { callTelegram, sendMessage, editMessage, allowedChatId as configuredChatId } from "@/lib/telegram-api"
 import { connect, registerExpense, type BotClient } from "@/lib/bot-session"
+import { readMailChoice } from "@/lib/mail-movements"
+import { handleMailChoice } from "@/lib/mail-session"
 import type { Account } from "@/lib/finance-data"
 
 /**
@@ -161,7 +163,15 @@ export async function POST(request: Request) {
     }
     const { supabase, accounts } = session
 
-    if (incoming.chosenAccountId) await handleChoice(supabase, incoming, accounts)
+    if (incoming.mailCallback) {
+      if (incoming.callbackQueryId) {
+        await callTelegram("answerCallbackQuery", { callback_query_id: incoming.callbackQueryId })
+      }
+      const choice = readMailChoice(incoming.mailCallback)
+      if (choice) {
+        await handleMailChoice(supabase, accounts, incoming.chatId, incoming.keyboardMessageId, choice)
+      }
+    } else if (incoming.chosenAccountId) await handleChoice(supabase, incoming, accounts)
     else await handleText(supabase, incoming, accounts)
   } catch (error) {
     console.error("[telegram] el update falló:", error)

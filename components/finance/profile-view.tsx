@@ -3,7 +3,7 @@
 import { useRef, useState } from "react"
 import Link from "next/link"
 import { toast } from "sonner"
-import { Camera, Check, ChevronRight, Download, LogOut, Pencil, Search, ShieldCheck, Tag, Wallet, X, type LucideIcon } from "lucide-react"
+import { Camera, Check, ChevronRight, CreditCard, Download, LogOut, Pencil, Search, ShieldCheck, Tag, Wallet, X, type LucideIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { formatShort, type Currency } from "@/lib/finance-data"
 import { ROUTES } from "@/lib/routes"
@@ -36,6 +36,7 @@ export function ProfileView({
     { Icon: Tag, label: "Categorías", hint: "Las que sugiere Anotar", tone: "bg-lime", onClick: onManageCategories },
     { Icon: Wallet, label: ROUTES.accounts.label, hint: "Bancos, billeteras y efectivo", tone: "bg-sky", href: ROUTES.accounts.href },
     { Icon: Search, label: ROUTES.search.label, hint: "Preguntá en tus palabras", tone: "bg-grape", href: ROUTES.search.href },
+    { Icon: CreditCard, label: ROUTES.wallet.label, hint: "Tarjetas del atajo y bitácora", tone: "bg-sky", href: ROUTES.wallet.href },
     { Icon: Download, label: "Exportar", hint: "Excel, PDF o Markdown", tone: "bg-muted text-foreground", onClick: handleOpenExport },
     { Icon: ShieldCheck, label: "Seguridad", hint: "Contraseña y verificación", tone: "bg-muted text-foreground", onClick: onManageSecurity },
   ]

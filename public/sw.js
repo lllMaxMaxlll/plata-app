@@ -29,6 +29,7 @@ const ROUTES = [
   "/dashboard/proyecciones",
   "/vehicles",
   "/dashboard/vencimientos",
+  "/wallet",
 ]
 
 const PUBLIC_ASSETS = [

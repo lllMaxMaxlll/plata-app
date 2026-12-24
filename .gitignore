@@ -8,6 +8,7 @@ __v0_jsx-dev-runtime.ts
 
 # Environment variables
 .env*.local
+.env.produccion
 
 # Secrets: service accounts, service_role keys — never commit
 .secrets/
@@ -26,3 +27,6 @@ node_modules
 .open-next/
 .wrangler/
 .dev.vars
+
+# Agente de correo (Rust)
+agente-correo/target/

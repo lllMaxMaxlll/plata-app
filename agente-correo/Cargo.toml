@@ -1,0 +1,19 @@
+[package]
+name = "plata-correo"
+version = "0.1.0"
+edition = "2024"
+description = "Lee los avisos de pago de Thunderbird y los manda a PLATA"
+
+[dependencies]
+anyhow = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock", "serde"] }
+mail-parser = "0.11"
+regex = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = "3"
+toml = "0.9"
+ureq = { version = "3", features = ["json"] }
+
+[profile.release]
+strip = true

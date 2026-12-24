@@ -564,6 +564,132 @@ export type Database = {
         }
         Relationships: []
       }
+      mail_movements: {
+        Row: {
+          account_id: string | null
+          amount: number
+          asked_at: string | null
+          category: string | null
+          created_at: string
+          currency: Database["public"]["Enums"]["currency"]
+          external_id: string
+          id: string
+          kind: Database["public"]["Enums"]["mail_movement_kind"]
+          note: string | null
+          occurred_at: string
+          source: string
+          status: Database["public"]["Enums"]["mail_movement_status"]
+          transaction_id: string | null
+          user_id: string
+        }
+        Insert: {
+          account_id?: string | null
+          amount: number
+          asked_at?: string | null
+          category?: string | null
+          created_at?: string
+          currency: Database["public"]["Enums"]["currency"]
+          external_id: string
+          id?: string
+          kind: Database["public"]["Enums"]["mail_movement_kind"]
+          note?: string | null
+          occurred_at: string
+          source: string
+          status?: Database["public"]["Enums"]["mail_movement_status"]
+          transaction_id?: string | null
+          user_id?: string
+        }
+        Update: {
+          account_id?: string | null
+          amount?: number
+          asked_at?: string | null
+          category?: string | null
+          created_at?: string
+          currency?: Database["public"]["Enums"]["currency"]
+          external_id?: string
+          id?: string
+          kind?: Database["public"]["Enums"]["mail_movement_kind"]
+          note?: string | null
+          occurred_at?: string
+          source?: string
+          status?: Database["public"]["Enums"]["mail_movement_status"]
+          transaction_id?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      wallet_cards: {
+        Row: {
+          account_id: string | null
+          created_at: string
+          id: string
+          last_seen_at: string | null
+          name: string
+          name_key: string
+          user_id: string
+        }
+        Insert: {
+          account_id?: string | null
+          created_at?: string
+          id?: string
+          last_seen_at?: string | null
+          name: string
+          name_key: string
+          user_id?: string
+        }
+        Update: {
+          account_id?: string | null
+          created_at?: string
+          id?: string
+          last_seen_at?: string | null
+          name?: string
+          name_key?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      wallet_events: {
+        Row: {
+          account_id: string | null
+          amount: number | null
+          amount_raw: string | null
+          card: string | null
+          id: string
+          merchant: string | null
+          message: string | null
+          received_at: string
+          status: Database["public"]["Enums"]["wallet_event_status"]
+          transaction_id: string | null
+          user_id: string
+        }
+        Insert: {
+          account_id?: string | null
+          amount?: number | null
+          amount_raw?: string | null
+          card?: string | null
+          id?: string
+          merchant?: string | null
+          message?: string | null
+          received_at?: string
+          status: Database["public"]["Enums"]["wallet_event_status"]
+          transaction_id?: string | null
+          user_id?: string
+        }
+        Update: {
+          account_id?: string | null
+          amount?: number | null
+          amount_raw?: string | null
+          card?: string | null
+          id?: string
+          merchant?: string | null
+          message?: string | null
+          received_at?: string
+          status?: Database["public"]["Enums"]["wallet_event_status"]
+          transaction_id?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       watchlist: {
         Row: {
           added_at: string
@@ -800,6 +926,38 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      resolve_mail_movement: {
+        Args: {
+          p_account_id: string
+          p_category: string
+          p_id: string
+          p_to_account_id?: string
+          p_type: Database["public"]["Enums"]["transaction_type"]
+        }
+        Returns: {
+          account_id: string | null
+          amount: number
+          category: string
+          created_at: string
+          currency: Database["public"]["Enums"]["currency"]
+          exchange_rate: number | null
+          id: string
+          note: string | null
+          occurred_at: string
+          receipt_name: string | null
+          to_account_id: string | null
+          to_amount: number | null
+          type: Database["public"]["Enums"]["transaction_type"]
+          user_id: string
+          vehicle_id: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "transactions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
     }
     Enums: {
       account_kind: "bank" | "wallet" | "cash" | "crypto" | "savings"
@@ -808,6 +966,8 @@ export type Database = {
       due_frequency: "monthly" | "yearly" | "biweekly" | "one_time"
       due_status: "pending" | "paid"
       goal_kind: "reserve" | "purchase"
+      mail_movement_kind: "transfer" | "expense" | "income"
+      mail_movement_status: "pending" | "registered" | "ignored"
       trade_side: "buy" | "sell"
       transaction_type: "income" | "expense" | "transfer"
       vehicle_log_type:
@@ -818,6 +978,16 @@ export type Database = {
         | "insurance"
         | "other"
       vehicle_type: "motorcycle" | "car" | "truck" | "other"
+      wallet_event_status:
+        | "registered"
+        | "asked"
+        | "duplicate"
+        | "refund"
+        | "foreign"
+        | "currency_mismatch"
+        | "invalid"
+        | "no_account"
+        | "failed"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -953,6 +1123,8 @@ export const Constants = {
       currency: ["ARS", "USD"],
       due_frequency: ["monthly", "yearly", "biweekly", "one_time"],
       due_status: ["pending", "paid"],
+      mail_movement_kind: ["transfer", "expense", "income"],
+      mail_movement_status: ["pending", "registered", "ignored"],
       trade_side: ["buy", "sell"],
       transaction_type: ["income", "expense", "transfer"],
       vehicle_log_type: [
@@ -964,6 +1136,17 @@ export const Constants = {
         "other",
       ],
       vehicle_type: ["motorcycle", "car", "truck", "other"],
+      wallet_event_status: [
+        "registered",
+        "asked",
+        "duplicate",
+        "refund",
+        "foreign",
+        "currency_mismatch",
+        "invalid",
+        "no_account",
+        "failed",
+      ],
     },
   },
 } as const

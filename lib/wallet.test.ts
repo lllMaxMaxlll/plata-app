@@ -5,6 +5,8 @@ import {
   parseWalletAmount,
   parseCardMapping,
   resolveWalletAccount,
+  cardKey,
+  walletEventRow,
 } from "./wallet.ts"
 import { formatExpenseLine, readExpenseLine, parseExpenseMessage } from "./expense-message.ts"
 import type { Account } from "./finance-data.ts"
@@ -198,5 +200,50 @@ describe("formatExpenseLine / readExpenseLine", () => {
   test("parseExpenseMessage igual entiende el monto, por si acaso", () => {
     const r = parseExpenseMessage(formatExpenseLine(2500, "YPF"), [])
     assert.equal(r.status === "no-account" && r.amount, 2500)
+  })
+})
+
+describe("cardKey", () => {
+  test("ignora mayúsculas, acentos y espacios de más", () => {
+    assert.equal(cardKey("  ARQ   Débito "), "arq debito")
+    assert.equal(cardKey("ARQ Débito"), cardKey("arq debito"))
+  })
+
+  // El vínculo guardado tiene que encajar con la búsqueda de la ruta.
+  test("encaja con el mapeo de resolveWalletAccount", () => {
+    const mapping = new Map([[cardKey("Visa Débito"), "bru"]])
+    const r = resolveWalletAccount({ card: "VISA DEBITO", account: "" }, accounts, mapping)
+    assert.equal(r.status === "ok" && r.account.id, "bru")
+  })
+})
+
+describe("walletEventRow", () => {
+  const outcome = { status: "registered" as const, message: "✅ listo", http: 200, amount: 1500, accountId: "arq" }
+
+  test("toma lo que llegó, en inglés o en castellano", () => {
+    assert.deepEqual(walletEventRow({ importe: "$ 1.500,00", comercio: "YPF", tarjeta: "ARQ" }, outcome), {
+      status: "registered",
+      card: "ARQ",
+      merchant: "YPF",
+      amount_raw: "$ 1.500,00",
+      amount: 1500,
+      account_id: "arq",
+      transaction_id: null,
+      message: "✅ listo",
+    })
+  })
+
+  test("un cuerpo que no es un objeto deja los campos vacíos", () => {
+    const row = walletEventRow("hola", { status: "invalid", message: "❌", http: 400 })
+    assert.equal(row.card, null)
+    assert.equal(row.amount_raw, null)
+    assert.equal(row.amount, null)
+  })
+
+  test("recorta a los topes de la tabla", () => {
+    const row = walletEventRow({ card: "x".repeat(500), amount: 1 }, { ...outcome, message: "y".repeat(5000) })
+    assert.equal(row.card?.length, 200)
+    assert.equal(row.message.length, 1000)
+    assert.equal(row.amount_raw, "1")
   })
 })

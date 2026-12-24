@@ -1,0 +1,10 @@
+[Unit]
+Description=Manda a PLATA los pagos que avisan por correo
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/plata-correo sync
+TimeoutStartSec=10min
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
