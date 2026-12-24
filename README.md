@@ -14,9 +14,9 @@ EN MANO es una aplicación web progresiva (PWA) de finanzas personales diseñada
   - Estadísticas de consumo inteligente: cálculo de kilómetros por litro promedio (km/L) entre tanques llenos y estimación de costo directo por kilómetro recorrido.
   - Alertas automáticas y dinámicas de servicios vencidos o próximos a vencer en base al kilometraje (odómetro) y fechas cargadas.
 - **Categorización Automática de Movimientos:** Al escribir la nota de un gasto o ingreso, la app propone la categoría sola. Resuelve primero con reglas locales (comercios argentinos frecuentes: YPF, Carrefour, Edenor…), que son instantáneas y funcionan sin conexión, y sólo consulta a **Cloudflare Workers AI** cuando no reconoce la descripción. La sugerencia se aplica sola pero cualquier elección manual la desactiva, y si el modelo no responde el formulario sigue funcionando igual.
-- **Búsqueda Inteligente del Historial:** Una barra donde preguntás en tus palabras — *“cuánto gasté en el auto el verano pasado”* — y devuelve la lista real de movimientos con su suma real. El **qué** se resuelve por similitud semántica (embeddings en Cloudflare Vectorize) y el **cuándo** con un parser determinístico de fechas en castellano, con las estaciones del hemisferio sur. El modelo ordena por relevancia; no escribe la respuesta ni calcula los totales.
-- **Registro por Telegram:** Un bot al que le escribís el gasto en una línea — *"30 lucas super carrefour galicia"* — y lo registra en el momento, contestándote qué guardó y cómo quedó el saldo de esa cuenta. Entiende `lucas`, `palos` y `k`, y si no queda claro con qué cuenta fue, pregunta con botones en vez de adivinar. Sólo registra gastos: no borra, no edita y no consulta.
-- **Portafolio de Inversiones (Stocks):** Simulación de trading en tiempo real utilizando cotizaciones reales y seguimiento del rendimiento del portafolio (ganancias y pérdidas acumuladas).
+- **Búsqueda Inteligente del Historial:** En Movimientos, una barra que filtra mientras escribís y donde preguntás en tus palabras — *“cuánto gasté en el auto el verano pasado”* — y devuelve la lista real de movimientos con su suma real. El **qué** se resuelve por similitud semántica (embeddings en Cloudflare Vectorize) y el **cuándo** con un parser determinístico de fechas en castellano, con las estaciones del hemisferio sur. El modelo ordena por relevancia; no escribe la respuesta ni calcula los totales.
+- **Registro por Telegram:** Un bot al que le escribís el gasto en una línea — *"30 lucas super carrefour galicia"* — y lo registra en el momento, contestándote qué guardó y cómo quedó el saldo de esa cuenta. Entiende `lucas`, `palos` y `k`, y si no queda claro con qué cuenta fue, pregunta con botones en vez de adivinar. También contesta cuánto llevás gastado y deja deshacer o recategorizar lo que registró.
+- **Portafolio de Inversiones (Stocks):** Tenencias con cotizaciones reales, resultado de lo vendido, dividendos y divisiones de acciones.
 - **Seguridad e Identidad:** Autenticación con Supabase Auth: registro e inicio de sesión con correo y contraseña, verificación de email, recuperación y cambio seguro de contraseña.
 - **Sincronización en Tiempo Real:** Base de datos Postgres gestionada por Supabase, con Row Level Security y Realtime.
 - **Anotar en una línea:** El botón del medio (o ⌘K en escritorio) abre una barra donde escribís como hablás — *"nafta 52k mp ayer"* — con el mismo parser que el bot de Telegram. Muestra cómo lo entendió (monto, cuenta, categoría, día) antes de guardar, y si el texto empieza con *"cuánto"* o *"qué"* lo trata como pregunta y busca en el historial.
@@ -220,12 +220,18 @@ son accesorias) y el panel avisa que falta aplicarla. Las dos tablas las
 escribe la sesión del bot, así que el panel muestra los datos del usuario de
 `TELEGRAM_BOT_SUPABASE_EMAIL`.
 
-#### Avisos de vencimientos
+#### Preguntas y avisos del bot
 
-Con el bot configurado, el cron del Worker avisa por Telegram cada vencimiento
-pendiente: al entrar en "avisarme N días antes", el día que vence y cuando ya se
-pasó. Un mensaje por etapa, entre las 9 y las 20 de Argentina. Usa el KV
-`MARKET_MONITOR` para no repetir y no necesita secretos nuevos.
+- **Preguntas:** *"cuánto llevo en comida"*, *"cuánto gasté el mes pasado"*, *"cuánto tengo"*.
+  Suma movimientos reales; no interviene ningún modelo.
+- **Correcciones:** cada movimiento que registra trae botones para deshacerlo o
+  cambiarle la categoría. Si venía de un correo, al deshacerlo vuelve a preguntar.
+- **Avisos**, entre las 9 y las 20 de Argentina, con el cron del Worker: los
+  vencimientos (al entrar en "avisarme N días antes", el día que vence y cuando ya
+  se pasó), el resumen de los domingos a las 19 y el plan del mes cuando entra el sueldo.
+
+Usa el KV `MARKET_MONITOR` para no repetir y no necesita secretos nuevos. El plan
+del mes necesita `supabase/migrations/20261224120000_monthly_plan.sql`.
 
 #### Movimientos por correo (agente en la notebook)
 

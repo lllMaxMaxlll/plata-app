@@ -5,13 +5,14 @@ import { connect, readTransactions, type BotClient } from "@/lib/bot-session"
 import { dueReminders, reminderMessage } from "@/lib/due-reminders"
 import type { DueItem } from "@/lib/finance-data"
 import type { MarketKV } from "@/lib/market-service"
+import { findPayday, paydayHistoryStart, paydayMessage } from "@/lib/payday"
 import { sameSecret } from "@/lib/secret"
 import { toDueItem } from "@/lib/supabase/mappers"
 import { allowedChatId, sendMessage, telegramConfigured } from "@/lib/telegram-api"
 import { weeklySummary, weeklySummaryStart } from "@/lib/weekly-summary"
 
 /**
- * Los avisos por Telegram que salen solos: vencimientos y resumen semanal. Lo
+ * Los avisos por Telegram que salen solos: vencimientos, resumen semanal y plan del día de cobro. Lo
  * llama cada hora el cron de `worker.mjs`, desde adentro del Worker: es una ruta
  * y no código del cron para poder usar la misma sesión que el bot.
  *
@@ -41,11 +42,35 @@ async function remindDueItems(kv: MarketKV, items: DueItem[], today: string): Pr
   return pending.length
 }
 
+async function readFixedCategories(supabase: BotClient): Promise<string[]> {
+  const { data, error } = await supabase.from("categories").select("name").eq("is_fixed", true)
+  if (error) throw new Error(error.message)
+  return data.map((c) => c.name)
+}
+
+/** Cuando entra el sueldo, cargado por donde sea: por correo, por el bot o a mano. */
+async function sendPaydayPlan(kv: MarketKV, supabase: BotClient, today: string) {
+  const transactions = await readTransactions(supabase, paydayHistoryStart(today))
+  const salary = findPayday(transactions, today)
+  if (!salary || (await alreadySent(kv, `payday:${salary.id}`))) return 0
+
+  const [fixed, settings] = await Promise.all([
+    readFixedCategories(supabase),
+    supabase.from("user_settings").select("exchange_rate").maybeSingle(),
+  ])
+  const rate = Number(settings.data?.exchange_rate) || null
+  await deliver(kv, [`payday:${salary.id}`], paydayMessage(salary, transactions, fixed, rate, today))
+  return 1
+}
+
 async function sendWeekly(kv: MarketKV, supabase: BotClient, items: DueItem[], today: string, hour: number) {
   const key = `weekly:${today}`
   if (weekday(today) !== SUNDAY || hour < WEEKLY_HOUR || (await alreadySent(kv, key))) return 0
-  const transactions = await readTransactions(supabase, weeklySummaryStart(today))
-  await deliver(kv, [key], weeklySummary(transactions, items, today))
+  const [transactions, fixed] = await Promise.all([
+    readTransactions(supabase, weeklySummaryStart(today)),
+    readFixedCategories(supabase),
+  ])
+  await deliver(kv, [key], weeklySummary(transactions, items, fixed, today))
   return 1
 }
 
@@ -72,16 +97,18 @@ export async function POST(request: Request) {
     const { date, hour } = argentinaClock(new Date())
 
     // Que un aviso falle no puede callar al otro.
-    const [due, weekly] = await Promise.allSettled([
+    const [due, weekly, payday] = await Promise.allSettled([
       remindDueItems(kv, items, date),
       sendWeekly(kv, supabase, items, date, hour),
+      sendPaydayPlan(kv, supabase, date),
     ])
-    const failed = [due, weekly].filter((r) => r.status === "rejected")
+    const failed = [due, weekly, payday].filter((r) => r.status === "rejected")
     for (const { reason } of failed) console.error("[avisos] falló:", reason)
     return NextResponse.json(
       {
         due: due.status === "fulfilled" ? due.value : "error",
         weekly: weekly.status === "fulfilled" ? weekly.value : "error",
+        payday: payday.status === "fulfilled" ? payday.value : "error",
       },
       { status: failed.length ? 502 : 200 }
     )

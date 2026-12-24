@@ -26,7 +26,7 @@ export function ManageCategoriesSheet({
   open: boolean
   onClose: () => void
 }) {
-  const { categories, addCategory, updateCategory, deleteCategory } = useFinance()
+  const { categories, addCategory, updateCategory, deleteCategory, setCategoryFixed } = useFinance()
   const confirm = useConfirm()
   const [tab, setTab] = useState<"expense" | "income">("expense")
 
@@ -95,6 +95,14 @@ export function ManageCategoriesSheet({
       toast.error(err.message || "Error al eliminar la categoría.")
     } finally {
       setSubmitting(false)
+    }
+  }
+
+  async function toggleFixed(cat: Category) {
+    try {
+      await setCategoryFixed(cat.id, !cat.isFixed)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Error al actualizar la categoría.")
     }
   }
 
@@ -170,6 +178,20 @@ export function ManageCategoriesSheet({
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0">
+                      {cat.type === "expense" && (
+                        <button
+                          type="button"
+                          aria-pressed={Boolean(cat.isFixed)}
+                          onClick={() => void toggleFixed(cat)}
+                          title="Los fijos se separan del resto en En qué se va y en el plan del día de cobro"
+                          className={cn(
+                            "cursor-pointer rounded-full border-[1.5px] border-border px-2 py-0.5 text-[11px] font-semibold",
+                            cat.isFixed ? "bg-lime text-ink" : "text-muted-foreground"
+                          )}
+                        >
+                          fijo
+                        </button>
+                      )}
                       <Button
                         type="button"
                         variant="ghost"

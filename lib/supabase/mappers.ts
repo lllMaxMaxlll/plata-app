@@ -58,7 +58,7 @@ export function toTransaction(row: Row): Transaction {
 }
 
 export function toCategory(row: Row): Category {
-  return { id: row.id, name: row.name, type: row.type, color: row.color }
+  return { id: row.id, name: row.name, type: row.type, color: row.color, isFixed: Boolean(row.is_fixed) }
 }
 
 export function toWatchlistStock(row: Row): WatchlistStock {
@@ -177,6 +177,7 @@ export function toGoal(row: Row): Goal {
     currency: row.currency as Currency,
     kind: row.kind,
     priority: Number(row.priority),
+    paidAmount: Number(row.paid_amount ?? 0),
     achievedAt: row.achieved_at ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at ?? undefined,
@@ -245,6 +246,7 @@ export function fromGoal(input: Partial<Goal>): Updates<"goals"> {
   if (input.currency !== undefined) row.currency = input.currency
   if (input.kind !== undefined) row.kind = input.kind
   if (input.priority !== undefined) row.priority = input.priority
+  if (input.paidAmount !== undefined) row.paid_amount = input.paidAmount
   if (input.achievedAt !== undefined) row.achieved_at = input.achievedAt
   return row
 }

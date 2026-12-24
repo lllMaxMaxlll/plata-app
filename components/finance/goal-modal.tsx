@@ -25,6 +25,7 @@ export interface GoalDraft {
   amount: number
   currency: Currency
   kind: GoalKind
+  paidAmount: number
 }
 
 export interface GoalModalProps {
@@ -45,6 +46,7 @@ export function GoalModal({
 }: GoalModalProps) {
   const [name, setName] = useState("")
   const [amount, setAmount] = useState<number>(0)
+  const [paidAmount, setPaidAmount] = useState<number>(0)
   const [currency, setCurrency] = useState<Currency>("USD")
   const [kind, setKind] = useState<GoalKind>("reserve")
   const [submitting, setSubmitting] = useState(false)
@@ -54,11 +56,13 @@ export function GoalModal({
     if (currentGoal) {
       setName(currentGoal.name)
       setAmount(currentGoal.amount)
+      setPaidAmount(currentGoal.paidAmount ?? 0)
       setCurrency(currentGoal.currency)
       setKind(currentGoal.kind)
     } else {
       setName("")
       setAmount(0)
+      setPaidAmount(0)
       setCurrency("USD")
       setKind("reserve")
     }
@@ -72,7 +76,7 @@ export function GoalModal({
     try {
       // Esperamos de verdad a que la meta se guarde. Antes el modal mostraba
       // "meta agregada" tras un setTimeout de 300 ms y nada llegaba a la base.
-      await onSaveGoal({ name: name.trim(), amount, currency, kind })
+      await onSaveGoal({ name: name.trim(), amount, currency, kind, paidAmount })
       toast.success(currentGoal ? "Meta actualizada." : "Nueva meta agregada a la secuencia.")
       onOpenChange(false)
     } catch (err) {
@@ -157,6 +161,23 @@ export function GoalModal({
                 placeholder="0"
                 className="h-9 text-xs font-semibold tabular-nums"
               />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="goal-paid" className="text-xs font-medium">
+                Ya pagaste ({currency})
+              </Label>
+              <Input
+                id="goal-paid"
+                type="number"
+                min={0}
+                step="any"
+                value={paidAmount || ""}
+                onChange={(e) => setPaidAmount(Math.max(0, Number(e.target.value) || 0))}
+                placeholder="0"
+                className="h-9 text-xs font-semibold tabular-nums"
+              />
+              <p className="text-[11px] text-muted-foreground">Una seña o una entrada: se descuenta de lo que falta.</p>
             </div>
 
             {/* Goal Type (Reserve vs Purchase) */}

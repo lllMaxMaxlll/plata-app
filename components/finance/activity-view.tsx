@@ -290,6 +290,8 @@ export function ActivityView({
             </div>
           </div>
 
+          {/* Con una pregunta contestada, el total es el de la respuesta. */}
+          {!result && (
           <section className="rounded-2xl border-2 border-border bg-card p-4 text-card-foreground shadow-sm">
             <div className="flex items-center justify-between gap-2">
               <p className="text-sm font-bold">
@@ -324,6 +326,7 @@ export function ActivityView({
                 </div>
               ))}
           </section>
+          )}
         </aside>
 
         <div className="space-y-4 lg:col-start-1 lg:row-start-1">

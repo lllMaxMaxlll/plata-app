@@ -21,6 +21,7 @@ import {
   ArrowUpRight,
 } from "lucide-react"
 import { StockTradeModal } from "./stock-trade-modal"
+import { StockSplitDialog } from "./stock-split-dialog"
 import { MarketMonitorPanel } from "./market-monitor-panel"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -86,6 +87,7 @@ export function StocksView() {
 
   const [activeTab, setActiveTab] = useState<"holdings" | "watchlist" | "history">("holdings")
   const [tradeOpen, setTradeOpen] = useState(false)
+  const [splitSymbol, setSplitSymbol] = useState<string | null>(null)
   const [tradeSymbol, setTradeSymbol] = useState("")
   const [tradeType, setTradeType] = useState<"buy" | "sell">("buy")
 
@@ -427,6 +429,13 @@ export function StocksView() {
                         Comprar
                       </Button>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => setSplitSymbol(h.symbol)}
+                      className="mt-2 cursor-pointer text-left font-mono text-[10px] text-muted-foreground underline underline-offset-2"
+                    >
+                      registrar división
+                    </button>
                   </li>
                 )
               })}
@@ -812,6 +821,7 @@ export function StocksView() {
         </TabsContent>
       </Tabs>
 
+      <StockSplitDialog symbol={splitSymbol} onClose={() => setSplitSymbol(null)} />
       <StockTradeModal
         open={tradeOpen}
         onClose={() => setTradeOpen(false)}

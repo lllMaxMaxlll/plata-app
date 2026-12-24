@@ -131,6 +131,9 @@ interface FinanceContextValue {
   addCategory: (name: string, type: "income" | "expense", color: string) => Promise<void>
   updateCategory: (id: string, name: string, color: string) => Promise<void>
   deleteCategory: (id: string) => Promise<void>
+  setCategoryFixed: (id: string, isFixed: boolean) => Promise<void>
+  /** `ratio`: acciones nuevas por cada una vieja. `effectiveOn`: "2026-11-20". */
+  applyStockSplit: (symbol: string, ratio: number, effectiveOn: string) => Promise<void>
 
   getAccount: (id: string) => Account | undefined
   totalsByCurrency: Record<Currency, number>
@@ -230,7 +233,7 @@ const DEFAULT_MACRO_SETTINGS: MacroSettings = {
   rates: { blue: 1250, oficial: 980, mep: 1240, ccl: 1255 },
 }
 
-const DEFAULT_CATEGORIES: Omit<Category, "id">[] = [
+const DEFAULT_CATEGORIES: Omit<Category, "id" | "isFixed">[] = [
   { name: "Comida", type: "expense", color: "var(--chart-1)" },
   { name: "Servicios", type: "expense", color: "var(--chart-2)" },
   { name: "Transporte", type: "expense", color: "var(--chart-3)" },
@@ -989,6 +992,15 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     [supabase, loadCategories]
   )
 
+  const setCategoryFixed = useCallback(
+    async (id: string, isFixed: boolean) => {
+      const { error } = await supabase.from("categories").update({ is_fixed: isFixed }).eq("id", id)
+      if (error) fail(error, "No se pudo actualizar la categoría.")
+      await loadCategories()
+    },
+    [supabase, loadCategories]
+  )
+
   const deleteCategory = useCallback(
     async (id: string) => {
       const { error } = await supabase.from("categories").delete().eq("id", id)
@@ -1047,16 +1059,18 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
 
     const list: StockHolding[] = []
     map.forEach((value, symbol) => {
-      if (value.shares <= 0) return
-      const avgBuyPrice = Number((value.totalCost / value.shares).toFixed(2))
+      // La base guarda 8 decimales; sumar en coma flotante agrega un resto.
+      const shares = Number(value.shares.toFixed(8))
+      if (shares <= 0) return
+      const avgBuyPrice = Number((value.totalCost / shares).toFixed(2))
       const priceInfo = stockPrices[symbol]
       const currentPrice = priceInfo?.price ?? avgBuyPrice
-      const currentValue = Number((value.shares * currentPrice).toFixed(2))
+      const currentValue = Number((shares * currentPrice).toFixed(2))
       const profitLoss = Number((currentValue - value.totalCost).toFixed(2))
       list.push({
         symbol,
         name: priceInfo?.name ?? symbol,
-        shares: value.shares,
+        shares,
         avgBuyPrice,
         totalCost: Number(value.totalCost.toFixed(2)),
         currentPrice,
@@ -1074,6 +1088,19 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     const totalCost = holdings.reduce((sum, h) => sum + h.totalCost, 0)
     return totalCost > 0 ? Number(((portfolioTotalProfitLoss / totalCost) * 100).toFixed(2)) : 0
   }, [holdings, portfolioTotalProfitLoss])
+
+  const applyStockSplit = useCallback(
+    async (symbol: string, ratio: number, effectiveOn: string) => {
+      const { error } = await supabase.rpc("apply_stock_split", {
+        p_symbol: symbol,
+        p_ratio: ratio,
+        p_effective_on: effectiveOn,
+      })
+      if (error) fail(error, "No se pudo aplicar la división.")
+      await loadStockTrades()
+    },
+    [supabase, loadStockTrades]
+  )
 
   const addWatchlistStock = useCallback(
     async (symbol: string) => {
@@ -1440,6 +1467,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
         currency: input.currency,
         kind: input.kind,
         priority: nextPriority,
+        paid_amount: input.paidAmount ?? 0,
       })
       if (error) fail(error, "No se pudo crear la meta.")
       await loadGoals()
@@ -1543,6 +1571,8 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       addCategory,
       updateCategory,
       deleteCategory,
+      setCategoryFixed,
+      applyStockSplit,
       getAccount,
       totalsByCurrency,
       watchlist,
@@ -1606,6 +1636,8 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       addCategory,
       updateCategory,
       deleteCategory,
+      setCategoryFixed,
+      applyStockSplit,
       getAccount,
       totalsByCurrency,
       watchlist,

@@ -68,6 +68,7 @@ export type Database = {
         Row: {
           color: string
           id: string
+          is_fixed: boolean
           name: string
           type: Database["public"]["Enums"]["category_type"]
           user_id: string
@@ -75,6 +76,7 @@ export type Database = {
         Insert: {
           color: string
           id?: string
+          is_fixed?: boolean
           name: string
           type: Database["public"]["Enums"]["category_type"]
           user_id: string
@@ -82,6 +84,7 @@ export type Database = {
         Update: {
           color?: string
           id?: string
+          is_fixed?: boolean
           name?: string
           type?: Database["public"]["Enums"]["category_type"]
           user_id?: string
@@ -166,6 +169,7 @@ export type Database = {
           id: string
           kind: Database["public"]["Enums"]["goal_kind"]
           name: string
+          paid_amount: number
           priority: number
           updated_at: string | null
           user_id: string
@@ -178,6 +182,7 @@ export type Database = {
           id?: string
           kind: Database["public"]["Enums"]["goal_kind"]
           name: string
+          paid_amount?: number
           priority: number
           updated_at?: string | null
           user_id: string
@@ -190,6 +195,7 @@ export type Database = {
           id?: string
           kind?: Database["public"]["Enums"]["goal_kind"]
           name?: string
+          paid_amount?: number
           priority?: number
           updated_at?: string | null
           user_id?: string
@@ -820,6 +826,10 @@ export type Database = {
         Returns: Database["public"]["Functions"]["create_vehicle_log"]["Returns"]
       }
       delete_vehicle_log: { Args: { p_id: string }; Returns: undefined }
+      apply_stock_split: {
+        Args: { p_effective_on: string; p_ratio: number; p_symbol: string }
+        Returns: number
+      }
       execute_stock_trade: {
         Args: {
           p_account_id: string

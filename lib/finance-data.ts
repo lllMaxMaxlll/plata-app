@@ -39,6 +39,8 @@ export interface Category {
   name: string
   type: "income" | "expense"
   color: string
+  /** Se paga igual todos los meses: alquiler, servicios. */
+  isFixed?: boolean
 }
 
 export const DEFAULT_COLORS = [
@@ -241,9 +243,16 @@ export interface Goal {
   currency: Currency
   kind: GoalKind
   priority: number
+  /** Lo que ya se pagó: la meta pide sólo lo que falta. */
+  paidAmount?: number
   achievedAt?: string | null
   createdAt?: string
   updatedAt?: string
+}
+
+/** Lo que falta juntar para una meta. */
+export function goalRemaining(goal: Pick<Goal, "amount" | "paidAmount">): number {
+  return Math.max(0, goal.amount - (goal.paidAmount ?? 0))
 }
 
 export type DueFrequency = "monthly" | "yearly" | "biweekly" | "one_time"

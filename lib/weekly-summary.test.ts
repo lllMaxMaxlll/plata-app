@@ -20,9 +20,10 @@ test("días de Argentina", () => {
 describe("resumen semanal", () => {
   test("compara con las semanas que tienen historial", () => {
     const text = weeklySummary(
-      [tx(3000, "2026-12-22"), tx(1000, "2026-12-15"), tx(3000, "2026-12-08"), tx(99, "2026-12-23", { category: "Inversiones", currency: "USD" })],
+      [tx(3000, "2026-12-22"), tx(1000, "2026-12-15"), tx(3000, "2026-12-08"), tx(90000, "2026-12-09", { category: "Alquiler" }), tx(99, "2026-12-23", { category: "Inversiones", currency: "USD" })],
       [{ title: "Seguro", amount: 26069, currency: "ARS", dueDate: "2027-01-02", status: "pending" } as DueItem,
        { title: "Gym", amount: 80000, currency: "ARS", dueDate: "2027-01-07", status: "pending" } as DueItem],
+      ["Alquiler"],
       "2026-12-27"
     )
     assert.match(text, /3\.000/)
@@ -32,7 +33,7 @@ describe("resumen semanal", () => {
     assert.doesNotMatch(text, /Gym/)
   })
 
-  test("sin historial no compara", () => assert.doesNotMatch(weeklySummary([], [], "2026-12-27"), /típica/))
+  test("sin historial no compara", () => assert.doesNotMatch(weeklySummary([], [], [], "2026-12-27"), /típica/))
 })
 
 describe("suscripciones", () => {

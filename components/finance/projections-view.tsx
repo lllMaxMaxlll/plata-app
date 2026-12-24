@@ -20,7 +20,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
-import { formatShort, type Goal } from "@/lib/finance-data"
+import { formatShort, goalRemaining, type Goal } from "@/lib/finance-data"
 import { pageClass } from "./lucas-ui"
 import { cn } from "@/lib/utils"
 
@@ -117,7 +117,10 @@ export function ProjectionsView() {
         horizonMonths: HORIZON_MONTHS,
         displayCurrency: "ARS",
         initialExchangeRate: exchangeRate,
-        sequentialGoals: goals,
+        // Sólo lo que falta: una meta ya pagada no retrasa a las que siguen.
+        sequentialGoals: goals
+          .filter((g) => goalRemaining(g) > 0)
+          .map((g) => ({ ...g, amount: goalRemaining(g) })),
       }),
     [
       netARSBalance,
@@ -228,8 +231,13 @@ export function ProjectionsView() {
           </button>
         ) : (
           <ol className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {simulationResult.sequentialGoalResults.map((res, idx) => {
-              const { goal, estimatedDateLabel, isAchievedInHorizon, coveragePercent, costInDisplayCurrency } = res
+            {goals.map((goal, idx) => {
+              const res = simulationResult.sequentialGoalResults.find((r) => r.goal.id === goal.id)
+              const paid = Math.min(1, (goal.paidAmount ?? 0) / goal.amount)
+              // Lo pagado ya está; lo ahorrado cubre una parte de lo que falta.
+              const coveragePercent = Math.round((paid + (1 - paid) * ((res?.coveragePercent ?? 0) / 100)) * 100)
+              const isAchievedInHorizon = res?.isAchievedInHorizon ?? true
+              const costInDisplayCurrency = res?.costInDisplayCurrency ?? 0
               return (
                 <li
                   key={goal.id}
@@ -252,9 +260,9 @@ export function ProjectionsView() {
                     <span className="shrink-0 font-mono text-sm font-semibold">{formatShort(goal.amount, goal.currency)}</span>
                   </div>
 
-                  <p className="mt-4 text-xs text-muted-foreground">{isAchievedInHorizon ? "Llegás en" : "En cinco años no llegás"}</p>
-                  <p className="text-lg font-extrabold tracking-tight">{estimatedDateLabel}</p>
-                  {isAchievedInHorizon && goal.currency !== "ARS" && (
+                  <p className="mt-4 text-xs text-muted-foreground">{!res ? "Ya la pagaste" : isAchievedInHorizon ? "Llegás en" : "En cinco años no llegás"}</p>
+                  <p className="text-lg font-extrabold tracking-tight">{res?.estimatedDateLabel ?? "Lista 🙌"}</p>
+                  {res && isAchievedInHorizon && goal.currency !== "ARS" && (
                     <p
                       className="font-mono text-[10px] text-muted-foreground"
                       title="Costo estimado al momento de alcanzarla, ya inflacionado y al tipo de cambio proyectado"
@@ -266,7 +274,7 @@ export function ProjectionsView() {
                   <div className="mt-3 h-2 overflow-hidden rounded-full border-[1.5px] border-border bg-background">
                     <div className="h-full bg-grape" style={{ width: `${coveragePercent}%` }} />
                   </div>
-                  <p className="mt-1 font-mono text-[10px] text-muted-foreground">{coveragePercent}% cubierto con lo que tenés hoy</p>
+                  <p className="mt-1 font-mono text-[10px] text-muted-foreground">{coveragePercent}% cubierto{(goal.paidAmount ?? 0) > 0 ? ` · ya pagaste ${formatShort(goal.paidAmount!, goal.currency)}` : " con lo que tenés hoy"}</p>
 
                   <div className="mt-3 flex items-center gap-1 border-t-[1.5px] border-dashed border-border pt-2">
                     <Button

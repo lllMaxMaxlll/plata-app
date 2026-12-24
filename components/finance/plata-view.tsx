@@ -2,11 +2,12 @@
 
 import { argentinaClock } from "@/lib/argentina-time"
 import { isEarning, isSpending } from "@/lib/cash-flow"
+import { normalizeText } from "@/lib/categorize"
 import { detectSubscriptions, subscriptionTotals } from "@/lib/subscriptions"
 import { useMemo, useState } from "react"
 import Link from "next/link"
 import { ArrowLeftRight, Plus, Target } from "lucide-react"
-import { formatCompact, formatShort } from "@/lib/finance-data"
+import { formatCompact, formatShort, goalRemaining } from "@/lib/finance-data"
 import { ROUTES } from "@/lib/routes"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -220,6 +221,20 @@ function WhereItGoes() {
       })
   }, [transactions, categories, toARS, now])
 
+  const split = useMemo(() => {
+    const fixedNames = new Set(categories.filter((c) => c.isFixed).map((c) => normalizeText(c.name)))
+    let fixed = 0
+    let rest = 0
+    for (const tx of transactions) {
+      if (!isSpending(tx)) continue
+      const d = new Date(tx.date)
+      if (d.getFullYear() !== now.getFullYear() || d.getMonth() !== now.getMonth()) continue
+      if (fixedNames.has(normalizeText(tx.category))) fixed += toARS(tx)
+      else rest += toARS(tx)
+    }
+    return { fixed, rest }
+  }, [transactions, categories, toARS, now])
+
   const max = rows[0]?.total ?? 0
   const monthName = now.toLocaleDateString("es-AR", { month: "long" })
 
@@ -231,6 +246,18 @@ function WhereItGoes() {
           Todavía no hay gastos este mes.
         </p>
       ) : (
+        <>
+        <dl className="mb-2.5 grid grid-cols-2 gap-2.5">
+          {[
+            { label: "Fijos", value: split.fixed },
+            { label: "El resto", value: split.rest },
+          ].map(({ label, value }) => (
+            <div key={label} className="rounded-2xl border-2 border-border bg-card px-3.5 py-2">
+              <dt className="font-mono text-[11px] text-muted-foreground">{label}</dt>
+              <dd className="truncate text-lg font-extrabold tracking-tight">{mask(formatShort(value, "ARS"))}</dd>
+            </div>
+          ))}
+        </dl>
         <ul className="space-y-3 rounded-2xl border-2 border-border bg-card p-3.5">
           {rows.map((row) => (
             <li key={row.name}>
@@ -262,6 +289,7 @@ function WhereItGoes() {
             </li>
           ))}
         </ul>
+        </>
       )}
     </section>
   )
@@ -305,7 +333,7 @@ function Subscriptions() {
 function Goals() {
   const { goals } = useFinance()
   const { mask } = useUI()
-  const pending = goals.filter((g) => !g.achievedAt).sort((a, b) => a.priority - b.priority)
+  const pending = goals.filter((g) => !g.achievedAt && goalRemaining(g) > 0).sort((a, b) => a.priority - b.priority)
 
   return (
     <section>
@@ -335,7 +363,8 @@ function Goals() {
                   </span>
                 </span>
                 <span className="shrink-0 font-mono text-sm font-semibold">
-                  {mask(formatShort(goal.amount, goal.currency))}
+                  {(goal.paidAmount ?? 0) > 0 && "faltan "}
+                  {mask(formatShort(goalRemaining(goal), goal.currency))}
                 </span>
               </Link>
             </li>

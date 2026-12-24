@@ -1,7 +1,9 @@
 import { addDays, argentinaDay, weekday } from "./argentina-time.ts"
 import { topCategories } from "./bot-questions.ts"
 import { isInvestmentMove, isSpending } from "./cash-flow.ts"
+import { normalizeText } from "./categorize.ts"
 import { formatCurrency, type DueItem, type Transaction } from "./finance-data.ts"
+import { median } from "./payday.ts"
 import { detectSubscriptions } from "./subscriptions.ts"
 
 const WEEKS_TO_COMPARE = 8
@@ -12,7 +14,7 @@ export function weeklySummaryStart(today: string): string {
 }
 
 /** El resumen del domingo: la semana contra lo habitual y lo que viene. */
-export function weeklySummary(transactions: Transaction[], dueItems: DueItem[], today: string): string {
+export function weeklySummary(transactions: Transaction[], dueItems: DueItem[], fixedCategories: string[], today: string): string {
   const monday = addDays(today, -weekday(today))
   const oldest = addDays(monday, -7 * WEEKS_TO_COMPARE)
   const inPesos = (tx: Transaction) => (tx.currency ?? "ARS") === "ARS"
@@ -25,15 +27,22 @@ export function weeklySummary(transactions: Transaction[], dueItems: DueItem[], 
 
   const lines = [`📊 Tu semana: ${formatCurrency(total(spent), "ARS")}`]
 
-  // Sólo cuentan las semanas con historial: si no, un usuario nuevo se compara con ceros.
+  // Sin los fijos y con la mediana: la semana del alquiler no es una semana típica.
+  // Sólo cuentan las semanas desde que hay historial; una sin gastos sí cuenta.
+  const fixedNames = new Set(fixedCategories.map(normalizeText))
+  const variable = (list: Transaction[]) => total(list.filter((tx) => !fixedNames.has(normalizeText(tx.category))))
   const first = before.map(({ day }) => day).sort()[0]
   if (first) {
-    const weeks = Math.ceil((Date.parse(monday) - Date.parse(first)) / (7 * 86_400_000))
-    const average = total(before.map(({ tx }) => tx)) / weeks
-    if (average > 0) {
-      const change = Math.round((total(spent) / average - 1) * 100)
-      const compared = change === 0 ? "Igual que" : `${Math.abs(change)}% ${change > 0 ? "más" : "menos"} que`
-      lines.push(`${compared} una semana típica (${formatCurrency(average, "ARS")}).`)
+    const weeks: number[] = []
+    for (let start = addDays(first, -weekday(first)); start < monday; start = addDays(start, 7)) {
+      const end = addDays(start, 7)
+      weeks.push(variable(before.filter(({ day }) => day >= start && day < end).map(({ tx }) => tx)))
+    }
+    const typical = median(weeks)
+    if (typical > 0) {
+      const change = Math.round((variable(spent) / typical - 1) * 100)
+      const compared = change === 0 ? "igual que" : `${Math.abs(change)}% ${change > 0 ? "más" : "menos"} que`
+      lines.push(`Sin contar los fijos, ${compared} una semana típica (${formatCurrency(typical, "ARS")}).`)
     }
   }
   const top = topCategories(spent, 4)
