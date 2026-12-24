@@ -33,3 +33,6 @@ SOFTWARE.
 Grotesque Project Authors) y `escritorio/ui/jetbrains.woff2` (JetBrains Mono,
 Copyright 2020 The JetBrains Mono Project Authors) se distribuyen bajo la SIL Open
 Font License 1.1: https://openfontlicense.org
+
+La app nativa incluye las mismas dos familias en `nativa/recursos/fuentes/`, cada una
+con su licencia (SIL Open Font License 1.1) al lado.

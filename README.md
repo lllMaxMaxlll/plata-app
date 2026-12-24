@@ -294,6 +294,28 @@ cambios de la app no necesitan reinstalarla.
 La web no puede usar los comandos de la laptop: sólo el panel local tiene permiso
 (`escritorio/capabilities/panel.json`). Pruebas: `cargo test` en esa carpeta.
 
+### App nativa (sin internet)
+
+`nativa/` es otra app para la laptop, en Rust con GTK4 y libadwaita. No muestra la
+web: baja una copia de tus datos y hace las cuentas ahí, así que se consulta sin
+internet. Por ahora sólo lee; cargar movimientos sigue siendo por la web, el bot
+o el atajo. Se instala con `./nativa/instalar.sh` (antes,
+`sudo dnf install gtk4-devel libadwaita-devel`).
+
+- **Qué muestra:** resumen, movimientos (tabla ordenable, con filtros y búsqueda), en
+  qué se va por mes y categoría, y cuentas.
+- **Dónde guarda:** `~/.local/share/en-mano-nativa/`. La base es SQLite cifrado
+  (SQLCipher) con una clave al azar; esa clave y la sesión quedan en `secretos.json`,
+  cifradas con el PIN y una clave del llavero de GNOME. Cinco PIN errados borran todo;
+  en la nube no se borra nada.
+- **Cuándo sincroniza:** al abrir, al volver a la ventana, cada 5 minutos y con Ctrl+R.
+  Baja todo y lo reemplaza en una sola transacción.
+- **Atajos:** Ctrl+1 a 4 cambia de pantalla, Ctrl+F busca, Ctrl+H oculta importes,
+  Ctrl+L bloquea.
+
+Las reglas de cálculo (`nativa/src/plata.rs`) repiten las de `lib/`: si cambia una,
+cambia la otra. Pruebas: `cargo test` en esa carpeta.
+
 ### 7. Compilar para Producción
 Para validar y generar una compilación optimizada:
 ```bash
