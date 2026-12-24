@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server"
+import { READ_TIMEOUT_MS } from "@/lib/db-fetch"
 
 /**
  * Rate limiting is per instance and in memory.
@@ -73,6 +74,7 @@ export async function requireSupabaseUser(request: Request) {
     const response = await fetch(`${url}/auth/v1/user`, {
       headers: { apikey: key, Authorization: `Bearer ${token}` },
       cache: "no-store",
+      signal: AbortSignal.timeout(READ_TIMEOUT_MS),
     })
     if (!response.ok) return null
     const user = (await response.json()) as { id?: string }

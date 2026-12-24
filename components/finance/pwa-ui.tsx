@@ -2,10 +2,11 @@
 
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
-import { CloudOff, Share, Smartphone } from "lucide-react"
+import { CloudOff, RefreshCw, Share, Smartphone } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { getInstallContext, useInstallPrompt, useOnline, type InstallContext } from "@/lib/pwa"
 import { IconTile } from "./lucas-ui"
+import { useFinance } from "./finance-provider"
 
 /**
  * Aviso fijo mientras no hay red. Lo que se ve es la última copia guardada, y
@@ -22,6 +23,41 @@ export function OfflineBanner() {
     >
       <CloudOff className="size-3.5 shrink-0" aria-hidden />
       Sin conexión: ves lo último guardado. Para anotar hace falta internet.
+    </div>
+  )
+}
+
+/** Hay red, pero alguna lectura falló: lo que se ve puede no ser lo último. */
+export function StaleDataBanner() {
+  const online = useOnline()
+  const { syncFailed, retrySync } = useFinance()
+  const [retrying, setRetrying] = useState(false)
+  if (!online || !syncFailed) return null
+
+  const retry = async () => {
+    setRetrying(true)
+    try {
+      await retrySync()
+    } finally {
+      setRetrying(false)
+    }
+  }
+
+  return (
+    <div
+      role="status"
+      className="sticky top-0 z-40 flex items-center justify-center gap-3 border-b-2 border-border bg-honey px-4 pt-[env(safe-area-inset-top)] text-xs font-bold text-ink"
+    >
+      Sin actualizar: puede faltar lo último.
+      <button
+        type="button"
+        onClick={retry}
+        disabled={retrying}
+        className="flex min-h-11 items-center gap-1.5 underline underline-offset-2 disabled:opacity-60"
+      >
+        <RefreshCw className={retrying ? "size-3.5 animate-spin" : "size-3.5"} aria-hidden />
+        {retrying ? "Actualizando…" : "Reintentar"}
+      </button>
     </div>
   )
 }

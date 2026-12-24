@@ -233,6 +233,10 @@ escribe la sesión del bot, así que el panel muestra los datos del usuario de
 Usa el KV `MARKET_MONITOR` para no repetir y no necesita secretos nuevos. El plan
 del mes necesita `supabase/migrations/20261224120000_monthly_plan.sql`.
 
+Para que las metas se actualicen solas entre dispositivos hace falta
+`supabase/migrations/20261225120000_goals_realtime.sql`. Sin ella, todo lo demás
+sigue en vivo y las metas se releen al volver a la app.
+
 #### Movimientos por correo (agente en la notebook)
 
 `agente-correo/` es un programa en Rust que lee los correos que Thunderbird ya

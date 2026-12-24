@@ -35,7 +35,7 @@ import { ROUTES, NAV_GROUPS, activeTab, findRoute } from "@/lib/routes"
 import { useIsDesktop } from "@/lib/use-is-desktop"
 import { cn } from "@/lib/utils"
 import { UserAvatar } from "@/components/finance/user-avatar"
-import { OfflineBanner } from "@/components/finance/pwa-ui"
+import { OfflineBanner, StaleDataBanner } from "@/components/finance/pwa-ui"
 
 /** El sidebar de escritorio repite las pestañas de mobile, con sus pantallas colgando. */
 const TAB_ICONS: Record<typeof NAV_GROUPS[number]['tab'], LucideIcon> = { home: Home, plata: Coins, agenda: CalendarDays, profile: User }
@@ -87,6 +87,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {!isDesktop && (
         <div className="mx-auto min-h-dvh w-full max-w-md bg-background">
           <OfflineBanner />
+          <StaleDataBanner />
           <MobileNavigation />
           <main className="pb-[calc(env(safe-area-inset-bottom)+7rem)]">{children}</main>
           <BottomNav onAnotar={ui.handleOpenAnotar} />
@@ -182,6 +183,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
           <main className="flex min-w-0 flex-1 flex-col overflow-y-auto bg-background">
             <OfflineBanner />
+            <StaleDataBanner />
             <header className="flex shrink-0 items-center justify-between gap-4 border-b-2 border-border bg-background px-6 py-3">
               {/* Ruta y no título: el <h1> lo pone cada vista con el mismo nombre. */}
               <nav aria-label="Ubicación" className="flex items-center gap-1.5 text-sm">

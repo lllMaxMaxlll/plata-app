@@ -17,6 +17,8 @@ import {
 } from "@/lib/finance-data"
 import { isAuthRetryableFetchError } from "@supabase/supabase-js"
 import { getApiAuthHeaders, getSupabase } from "@/lib/supabase/client"
+import { alreadyApplied, createBatcher, type Change, type Loader, type Row } from "@/lib/table-sync"
+import { useLoader } from "./use-loader"
 import { readLastUser, readSnapshot, writeLastUser, writeSnapshot } from "@/lib/offline-cache"
 import { compressAvatar } from "@/lib/compress-avatar"
 import { fetchAll } from "@/lib/fetch-all"
@@ -183,6 +185,9 @@ interface FinanceContextValue {
    * derive algo de los saldos lo calcula sobre un array vacío y guarda ceros.
    */
   dataLoaded: boolean
+  /** Alguna tabla no se pudo releer: lo que se ve puede estar viejo. */
+  syncFailed: boolean
+  retrySync: () => Promise<void>
   updateMacroSettings: (settings: Partial<MacroSettings>) => Promise<void>
   syncMacroFromApi: () => Promise<MacroSettings>
 
@@ -203,6 +208,9 @@ interface FinanceContextValue {
 const FinanceContext = createContext<FinanceContextValue | null>(null)
 
 const SETTINGS_PERSIST_DELAY_MS = 600
+
+/** Ventana para juntar avisos de Realtime antes de releer. */
+const REALTIME_BATCH_MS = 300
 
 const AVATAR_BUCKET = "avatars"
 /** Una foto por usuario, siempre en la misma ruta: reemplazarla es un upsert. */
@@ -305,6 +313,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
   )
   const [storedDefaultAccounts, setStoredDefaultAccounts] = useState<DefaultAccounts>(NO_DEFAULT_ACCOUNTS)
   const [goals, setGoals] = useState<Goal[]>([])
+  const [syncFailed, setSyncFailed] = useState(false)
 
   // Espejo síncrono de las preferencias. La fila que sube a Supabase se arma a
   // partir del estado anterior; leyéndolo del closure, dos cambios seguidos (un
@@ -327,6 +336,12 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     defaultAccountsRef.current = next
     setStoredDefaultAccounts(next)
   }, [])
+
+  // Lo que hay que saber para que releer las preferencias no pise un cambio
+  // local que todavía no terminó de subir.
+  const persistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const settingsEditsRef = useRef(0)
+  const settingsWritesRef = useRef(0)
 
   const uid = user?.uid
 
@@ -445,100 +460,125 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
   // no publica vistas, así que ante cualquier movimiento hay que releerlos igual.
   // ---------------------------------------------------------------------------
 
-  const loadAccounts = useCallback(async () => {
-    const owner = uidRef.current
-    const { data, error } = await withAuthRetry(supabase, () =>
+  // Filas tal como llegaron, para saber si un aviso de Realtime trae algo nuevo.
+  const rawRowsRef = useRef<Record<string, Row[]>>({})
+  const failedTablesRef = useRef(new Set<string>())
+
+  const markTable = useCallback((key: string, failed: boolean) => {
+    if (failed) failedTablesRef.current.add(key)
+    else failedTablesRef.current.delete(key)
+    setSyncFailed(failedTablesRef.current.size > 0)
+  }, [])
+
+  /** Lee una tabla. `undefined` si falló o si la sesión cambió mientras volvía. */
+  const readTable = useCallback(
+    async <T,>(
+      key: string,
+      label: string,
+      run: () => PromiseLike<{ data: T; error: any }>
+    ): Promise<{ owner: string; data: T } | undefined> => {
+      const owner = uidRef.current
+      if (!owner) return undefined
+      const { data, error } = await withAuthRetry(supabase, run)
+      // Los datos de una sesión cerrada no se muestran ni se guardan.
+      if (owner !== uidRef.current) return undefined
+      markTable(key, Boolean(error))
+      if (error) {
+        console.error(`No se pudieron leer ${label}:`, error.message)
+        return undefined
+      }
+      if (Array.isArray(data)) rawRowsRef.current[key] = data
+      return { owner, data }
+    },
+    [supabase, markTable]
+  )
+
+  const accountsLoader = useLoader(useCallback(async () => {
+    const result = await readTable("accounts", "las cuentas", () =>
       supabase.from("account_balances").select("*").order("name")
     )
-    if (error) return console.error("No se pudieron leer las cuentas:", error.message)
-    const rows = (data ?? []).map(toAccount)
+    if (!result) return
+    const rows = (result.data ?? []).map(toAccount)
     setAccounts(rows)
-    keepSnapshot("accounts", owner, rows)
-  }, [supabase, keepSnapshot])
+    keepSnapshot("accounts", result.owner, rows)
+  }, [supabase, readTable, keepSnapshot]))
 
-  const loadTransactions = useCallback(async () => {
-    const owner = uidRef.current
-    const { data, error } = await withAuthRetry(supabase, () =>
+  const transactionsLoader = useLoader(useCallback(async () => {
+    const result = await readTable("transactions", "los movimientos", () =>
       fetchAll((from, to) =>
         supabase.from("transactions").select("*").order("occurred_at", { ascending: false }).order("id").range(from, to)
       )
     )
-    if (error) return console.error("No se pudieron leer los movimientos:", error.message)
-    const rows = (data ?? []).map(toTransaction)
+    if (!result) return
+    const rows = (result.data ?? []).map(toTransaction)
     setTransactions(rows)
-    keepSnapshot("transactions", owner, rows)
-  }, [supabase, keepSnapshot])
+    keepSnapshot("transactions", result.owner, rows)
+  }, [supabase, readTable, keepSnapshot]))
 
-  const loadCategories = useCallback(async () => {
-    const owner = uidRef.current
-    const { data, error } = await withAuthRetry(supabase, () =>
+  const categoriesLoader = useLoader(useCallback(async () => {
+    const result = await readTable("categories", "las categorías", () =>
       supabase.from("categories").select("*").order("name")
     )
-    if (error) return console.error("No se pudieron leer las categorías:", error.message)
-    const rows = (data ?? []).map(toCategory)
+    if (!result) return
+    const rows = (result.data ?? []).map(toCategory)
     setCategories(rows)
-    keepSnapshot("categories", owner, rows)
-    return data ?? []
-  }, [supabase, keepSnapshot])
+    keepSnapshot("categories", result.owner, rows)
+    return result.data ?? []
+  }, [supabase, readTable, keepSnapshot]))
 
-  const loadVehicles = useCallback(async () => {
-    const owner = uidRef.current
-    const { data, error } = await withAuthRetry(supabase, () =>
+  const vehiclesLoader = useLoader(useCallback(async () => {
+    const result = await readTable("vehicles", "los vehículos", () =>
       supabase.from("vehicles").select("*").order("created_at", { ascending: false })
     )
-    if (error) return console.error("No se pudieron leer los vehículos:", error.message)
-    const rows = (data ?? []).map(toVehicle)
+    if (!result) return
+    const rows = (result.data ?? []).map(toVehicle)
     setVehicles(rows)
-    keepSnapshot("vehicles", owner, rows)
-  }, [supabase, keepSnapshot])
+    keepSnapshot("vehicles", result.owner, rows)
+  }, [supabase, readTable, keepSnapshot]))
 
-  const loadVehicleLogs = useCallback(async () => {
-    const owner = uidRef.current
-    const { data, error } = await withAuthRetry(supabase, () =>
+  const vehicleLogsLoader = useLoader(useCallback(async () => {
+    const result = await readTable("vehicleLogs", "los registros de vehículo", () =>
       fetchAll((from, to) =>
         supabase.from("vehicle_logs").select("*").order("occurred_at", { ascending: false }).order("id").range(from, to)
       )
     )
-    if (error) return console.error("No se pudieron leer los registros de vehículo:", error.message)
-    const rows = (data ?? []).map(toVehicleLog)
+    if (!result) return
+    const rows = (result.data ?? []).map(toVehicleLog)
     setVehicleLogs(rows)
-    keepSnapshot("vehicleLogs", owner, rows)
-  }, [supabase, keepSnapshot])
+    keepSnapshot("vehicleLogs", result.owner, rows)
+  }, [supabase, readTable, keepSnapshot]))
 
-  const loadDueItems = useCallback(async () => {
-    const owner = uidRef.current
-    const { data, error } = await withAuthRetry(supabase, () =>
+  const dueItemsLoader = useLoader(useCallback(async () => {
+    const result = await readTable("dueItems", "los vencimientos", () =>
       supabase.from("due_items").select("*").order("due_date")
     )
-    if (error) return console.error("No se pudieron leer los vencimientos:", error.message)
-    const rows = (data ?? []).map(toDueItem)
+    if (!result) return
+    const rows = (result.data ?? []).map(toDueItem)
     setDueItems(rows)
-    keepSnapshot("dueItems", owner, rows)
-  }, [supabase, keepSnapshot])
+    keepSnapshot("dueItems", result.owner, rows)
+  }, [supabase, readTable, keepSnapshot]))
 
-  const loadStockTrades = useCallback(async () => {
-    const owner = uidRef.current
-    const { data, error } = await withAuthRetry(supabase, () =>
+  const stockTradesLoader = useLoader(useCallback(async () => {
+    const result = await readTable("stockTransactions", "las operaciones", () =>
       fetchAll((from, to) =>
         supabase.from("stock_trades").select("*").order("occurred_at", { ascending: false }).order("id").range(from, to)
       )
     )
-    if (error) return console.error("No se pudieron leer las operaciones:", error.message)
-    const rows = (data ?? []).map(toStockTransaction)
+    if (!result) return
+    const rows = (result.data ?? []).map(toStockTransaction)
     setStockTransactions(rows)
-    keepSnapshot("stockTransactions", owner, rows)
-  }, [supabase, keepSnapshot])
+    keepSnapshot("stockTransactions", result.owner, rows)
+  }, [supabase, readTable, keepSnapshot]))
 
-  const loadWatchlist = useCallback(async () => {
-    const owner = uidRef.current
-    const { data, error } = await withAuthRetry(supabase, () =>
+  const watchlistLoader = useLoader(useCallback(async () => {
+    const result = await readTable("watchlist", "las acciones seguidas", () =>
       supabase.from("watchlist").select("*").order("symbol")
     )
-    if (error) return console.error("No se pudo leer la watchlist:", error.message)
-    const rows = (data ?? []).map(toWatchlistStock)
+    if (!result) return
+    const rows = (result.data ?? []).map(toWatchlistStock)
     setWatchlist(rows)
-    keepSnapshot("watchlist", owner, rows)
-  }, [supabase, keepSnapshot])
+    keepSnapshot("watchlist", result.owner, rows)
+  }, [supabase, readTable, keepSnapshot]))
 
   const applySettingsRow = useCallback(
     (row: Parameters<typeof toMacroSettings>[0]) => {
@@ -549,34 +589,81 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     [applyMacroSettings, applyProjectionSettings, applyDefaultAccounts]
   )
 
-  const loadSettings = useCallback(async () => {
-    const owner = uidRef.current
-    const { data, error } = await withAuthRetry(supabase, () =>
+  const settingsLoader = useLoader(useCallback(async () => {
+    const edits = settingsEditsRef.current
+    const result = await readTable("settings", "las preferencias", () =>
       supabase.from("user_settings").select("*").maybeSingle()
     )
-    if (error) return console.error("No se pudieron leer las preferencias:", error.message)
-    if (data) {
-      applySettingsRow(data)
-      keepSnapshot("settings", owner, data)
+    if (!result) return
+    // Lo que se está editando acá es más nuevo que lo que acaba de llegar. Al
+    // guardarse, el aviso de Realtime vuelve a traer la fila.
+    const localIsNewer =
+      edits !== settingsEditsRef.current || persistTimerRef.current !== null || settingsWritesRef.current > 0
+    if (result.data && !localIsNewer) {
+      applySettingsRow(result.data)
+      keepSnapshot("settings", result.owner, result.data)
     }
     setSettingsLoaded(true)
     setSettingsFresh(true)
-  }, [supabase, applySettingsRow, keepSnapshot])
+  }, [supabase, readTable, applySettingsRow, keepSnapshot]))
 
-  const loadGoals = useCallback(async () => {
-    const owner = uidRef.current
-    const { data, error } = await withAuthRetry(supabase, () =>
+  const goalsLoader = useLoader(useCallback(async () => {
+    const result = await readTable("goals", "las metas", () =>
       supabase
         .from("goals")
         .select("*")
         .order("priority", { ascending: true })
         .order("created_at", { ascending: true })
     )
-    if (error) return console.error("No se pudieron leer las metas:", error.message)
-    const rows = (data ?? []).map(toGoal)
+    if (!result) return
+    const rows = (result.data ?? []).map(toGoal)
     setGoals(rows)
-    keepSnapshot("goals", owner, rows)
-  }, [supabase, keepSnapshot])
+    keepSnapshot("goals", result.owner, rows)
+  }, [supabase, readTable, keepSnapshot]))
+
+  const loadAccounts = accountsLoader.load
+  const loadTransactions = transactionsLoader.load
+  const loadCategories = categoriesLoader.load
+  const loadVehicles = vehiclesLoader.load
+  const loadVehicleLogs = vehicleLogsLoader.load
+  const loadDueItems = dueItemsLoader.load
+  const loadStockTrades = stockTradesLoader.load
+  const loadWatchlist = watchlistLoader.load
+  const loadSettings = settingsLoader.load
+  const loadGoals = goalsLoader.load
+
+  /** Relee todo. Lo que ya se esté leyendo no se duplica. */
+  const loadAll = useCallback(
+    () =>
+      Promise.all([
+        loadAccounts(),
+        loadTransactions(),
+        loadCategories(),
+        loadVehicles(),
+        loadVehicleLogs(),
+        loadDueItems(),
+        loadStockTrades(),
+        loadWatchlist(),
+        loadSettings(),
+        loadGoals(),
+      ]),
+    [
+      loadAccounts,
+      loadTransactions,
+      loadCategories,
+      loadVehicles,
+      loadVehicleLogs,
+      loadDueItems,
+      loadStockTrades,
+      loadWatchlist,
+      loadSettings,
+      loadGoals,
+    ]
+  )
+
+  const retrySync = useCallback(async () => {
+    await loadAll()
+  }, [loadAll])
 
   // Alta de las categorías por defecto la primera vez
   const seedCategories = useCallback(async () => {
@@ -603,6 +690,9 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       applyProjectionSettings(DEFAULT_PROJECTION_SETTINGS)
       applyDefaultAccounts(NO_DEFAULT_ACCOUNTS)
       setGoals([])
+      rawRowsRef.current = {}
+      failedTablesRef.current.clear()
+      setSyncFailed(false)
       setSettingsLoaded(false)
       setSettingsFresh(false)
       setDataLoaded(false)
@@ -637,21 +727,10 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     }
     if (restored) setDataLoaded(true)
 
-    Promise.all([
-      loadAccounts(),
-      loadTransactions(),
-      loadCategories(),
-      loadVehicles(),
-      loadVehicleLogs(),
-      loadDueItems(),
-      loadStockTrades(),
-      loadWatchlist(),
-      loadSettings(),
-      loadGoals(),
-    ]).then((results) => {
+    loadAll().then((results) => {
       if (!alive) return
       setDataLoaded(true)
-      const cats = results[2] as unknown as any[] | undefined
+      const cats = results[2]
       if (Array.isArray(cats) && cats.length === 0) seedCategories()
     })
 
@@ -660,16 +739,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     }
   }, [
     uid,
-    loadAccounts,
-    loadTransactions,
-    loadCategories,
-    loadVehicles,
-    loadVehicleLogs,
-    loadDueItems,
-    loadStockTrades,
-    loadWatchlist,
-    loadSettings,
-    loadGoals,
+    loadAll,
     seedCategories,
     applySettingsRow,
     applyMacroSettings,
@@ -684,74 +754,97 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!uid) return
 
-    const filter = `user_id=eq.${uid}`
-    const on = (table: string, handler: () => void) => ({
-      event: "*" as const,
-      schema: "public",
-      table,
-      filter,
-      handler,
-    })
+    let alive = true
 
-    // Un movimiento cambia el saldo, que sale de una vista: hay que releer las dos
-    const subscriptions = [
-      on("accounts", () => void loadAccounts()),
-      on("transactions", () => {
-        void loadTransactions()
-        void loadAccounts()
-      }),
-      on("categories", () => void loadCategories()),
-      on("vehicles", () => void loadVehicles()),
-      on("vehicle_logs", () => void loadVehicleLogs()),
-      on("due_items", () => void loadDueItems()),
-      on("stock_trades", () => {
-        void loadStockTrades()
-        void loadAccounts()
-      }),
-      on("watchlist", () => void loadWatchlist()),
-      on("user_settings", () => void loadSettings()),
-    ]
-
-    let channel = supabase.channel(`plata:${uid}`)
-    for (const sub of subscriptions) {
-      channel = channel.on(
-        "postgres_changes" as any,
-        { event: sub.event, schema: sub.schema, table: sub.table, filter: sub.filter },
-        sub.handler
-      )
+    const reloadUnlessApplied = async (key: string, loader: Loader<unknown>, changes: Change[]) => {
+      await loader.idle()
+      if (!alive || alreadyApplied(rawRowsRef.current[key], changes)) return
+      await loader.load()
     }
-    channel.subscribe()
+
+    const tables: Record<string, (changes: Change[]) => void> = {
+      accounts: (changes) => void reloadUnlessApplied("accounts", accountsLoader, changes),
+      // Un movimiento cambia el saldo, que sale de una vista. Los saldos se
+      // releen siempre: tener la fila no dice con qué foto se calcularon.
+      transactions: (changes) => {
+        void reloadUnlessApplied("transactions", transactionsLoader, changes)
+        void accountsLoader.load()
+      },
+      categories: (changes) => void reloadUnlessApplied("categories", categoriesLoader, changes),
+      vehicles: (changes) => void reloadUnlessApplied("vehicles", vehiclesLoader, changes),
+      vehicle_logs: (changes) => void reloadUnlessApplied("vehicleLogs", vehicleLogsLoader, changes),
+      due_items: (changes) => void reloadUnlessApplied("dueItems", dueItemsLoader, changes),
+      stock_trades: (changes) => void reloadUnlessApplied("stockTransactions", stockTradesLoader, changes),
+      watchlist: () => void watchlistLoader.load(),
+      user_settings: () => void settingsLoader.load(),
+      goals: (changes) => void reloadUnlessApplied("goals", goalsLoader, changes),
+    }
+
+    const batcher = createBatcher<{ table: string; change: Change }>(REALTIME_BATCH_MS, (batch) => {
+      const byTable = new Map<string, Change[]>()
+      for (const { table, change } of batch) byTable.set(table, [...(byTable.get(table) ?? []), change])
+      for (const [table, changes] of byTable) tables[table](changes)
+    })
 
     // El stream puede perder eventos si el dispositivo estuvo dormido o sin red:
     // al volver al foco se relee todo antes de confiar en lo que hay en pantalla.
     const resync = () => {
-      if (document.visibilityState !== "visible") return
-      void loadAccounts()
-      void loadTransactions()
-      void loadVehicleLogs()
-      void loadDueItems()
-      void loadStockTrades()
+      if (alive && document.visibilityState === "visible") void loadAll()
     }
+
+    // Los canales vuelven casi juntos: alcanza con releer una vez.
+    const rejoins = createBatcher<string>(REALTIME_BATCH_MS, resync)
+
+    const subscribe = (name: string, names: string[]) => {
+      let channel = supabase.channel(`${name}:${uid}`)
+      for (const table of names) {
+        channel = channel.on(
+          "postgres_changes" as any,
+          { event: "*", schema: "public", table, filter: `user_id=eq.${uid}` },
+          (change: any) => batcher.push({ table, change })
+        )
+      }
+      // Lo que pasó mientras el canal estuvo caído no se vuelve a emitir.
+      let joinedBefore = false
+      return channel.subscribe((status) => {
+        if (status !== "SUBSCRIBED") return
+        if (joinedBefore) rejoins.push(name)
+        joinedBefore = true
+      })
+    }
+
+    // Las metas van aparte: Realtime rechaza el canal entero si una de sus tablas
+    // no está publicada, y ésta depende de 20261225120000_goals_realtime.sql.
+    const channels = [
+      subscribe("plata", Object.keys(tables).filter((table) => table !== "goals")),
+      subscribe("plata-metas", ["goals"]),
+    ]
+
     document.addEventListener("visibilitychange", resync)
     window.addEventListener("online", resync)
 
     return () => {
+      alive = false
+      batcher.cancel()
+      rejoins.cancel()
       document.removeEventListener("visibilitychange", resync)
       window.removeEventListener("online", resync)
-      void supabase.removeChannel(channel)
+      for (const channel of channels) void supabase.removeChannel(channel)
     }
   }, [
     supabase,
     uid,
-    loadAccounts,
-    loadTransactions,
-    loadCategories,
-    loadVehicles,
-    loadVehicleLogs,
-    loadDueItems,
-    loadStockTrades,
-    loadWatchlist,
-    loadSettings,
+    loadAll,
+    accountsLoader,
+    transactionsLoader,
+    categoriesLoader,
+    vehiclesLoader,
+    vehicleLogsLoader,
+    dueItemsLoader,
+    stockTradesLoader,
+    watchlistLoader,
+    settingsLoader,
+    goalsLoader,
   ])
 
   // ---------------------------------------------------------------------------
@@ -1327,6 +1420,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
   const persistSettings = useCallback(async () => {
     if (!uidRef.current) return
     const macro = macroSettingsRef.current
+    settingsWritesRef.current += 1
     const { error } = await supabase.from("user_settings").upsert({
       user_id: uidRef.current,
       exchange_rate: macro.exchangeRate,
@@ -1338,13 +1432,12 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       ...fromProjectionSettings(projectionSettingsRef.current),
       ...fromDefaultAccounts(defaultAccountsRef.current),
     })
+    settingsWritesRef.current -= 1
     if (error) console.error("No se pudieron guardar las preferencias:", error.message)
   }, [supabase])
 
   // Arrastrar un slider dispara un onChange por paso. Sin esto, mover la
   // inflación de 45 a 120 eran ~75 upserts.
-  const persistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-
   const flushSettings = useCallback(() => {
     if (persistTimerRef.current === null) return
     clearTimeout(persistTimerRef.current)
@@ -1353,6 +1446,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
   }, [persistSettings])
 
   const schedulePersistSettings = useCallback(() => {
+    settingsEditsRef.current += 1
     if (persistTimerRef.current !== null) clearTimeout(persistTimerRef.current)
     persistTimerRef.current = setTimeout(() => {
       persistTimerRef.current = null
@@ -1399,6 +1493,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
   const setDefaultAccount = useCallback(
     (currency: Currency, accountId: string | null) => {
       applyDefaultAccounts({ ...defaultAccountsRef.current, [currency]: accountId })
+      settingsEditsRef.current += 1
       if (persistTimerRef.current !== null) clearTimeout(persistTimerRef.current)
       persistTimerRef.current = null
       void persistSettings()
@@ -1602,6 +1697,8 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       macroSettings,
       settingsLoaded,
       dataLoaded,
+      syncFailed,
+      retrySync,
       updateMacroSettings,
       syncMacroFromApi,
       projectionSettings,
@@ -1667,6 +1764,8 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       macroSettings,
       settingsLoaded,
       dataLoaded,
+      syncFailed,
+      retrySync,
       updateMacroSettings,
       syncMacroFromApi,
       projectionSettings,

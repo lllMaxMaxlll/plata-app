@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js"
 import { matchByRules } from "@/lib/categorize"
 import { classifyNote } from "@/lib/categorize-model"
+import { dbFetch, READ_TIMEOUT_MS } from "@/lib/db-fetch"
 import { fetchAll } from "@/lib/fetch-all"
 import { toAccount, toTransaction } from "@/lib/supabase/mappers"
 import type { Database } from "@/lib/database.types"
@@ -58,6 +59,7 @@ async function accessToken(): Promise<string | null> {
       method: "POST",
       headers: { apikey: supabaseKey, "Content-Type": "application/json" },
       body: JSON.stringify({ email, password }),
+      signal: AbortSignal.timeout(READ_TIMEOUT_MS),
     })
     if (!response.ok) {
       console.error(`[bot] login falló con ${response.status}`)
@@ -82,7 +84,7 @@ export type BotClient = SupabaseClient<Database>
 function clientFor(token: string): BotClient {
   const { supabaseUrl, supabaseKey } = config()
   return createClient<Database>(supabaseUrl!, supabaseKey!, {
-    global: { headers: { Authorization: `Bearer ${token}` } },
+    global: { headers: { Authorization: `Bearer ${token}` }, fetch: dbFetch },
     // No hay navegador ni sesión que persistir: el token lo manejamos nosotros.
     auth: { persistSession: false, autoRefreshToken: false },
   })
