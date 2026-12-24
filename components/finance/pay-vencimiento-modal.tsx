@@ -105,7 +105,7 @@ export function PayVencimientoModal({ open, onClose, item }: PayVencimientoModal
 
   return (
     <ResponsiveDialog open={open} onOpenChange={(isOpen) => !isOpen && !submitting && onClose()}>
-      <ResponsiveDialogContent className="w-full max-w-[calc(100vw-2rem)] sm:max-w-lg rounded-xl bg-card border border-border p-6 shadow-2xl overflow-y-auto max-h-[90vh]">
+      <ResponsiveDialogContent className="w-full max-w-[calc(100vw-2rem)] sm:max-w-lg rounded-xl bg-card border-2 border-line p-6 shadow-md overflow-y-auto max-h-[90vh]">
         <ResponsiveDialogHeader className="text-left pb-1">
           <ResponsiveDialogTitle className="text-lg font-semibold tracking-tight text-foreground">
             Marcar como Pagado
@@ -117,7 +117,7 @@ export function PayVencimientoModal({ open, onClose, item }: PayVencimientoModal
 
         <div className={cn("flex flex-col gap-4 pt-1 transition-all duration-200", submitting && "pointer-events-none opacity-50 cursor-not-allowed select-none")}>
           {/* Detail Box */}
-          <div className="rounded-2xl border border-primary/20 bg-primary/5 p-4 flex items-center justify-between">
+          <div className="rounded-2xl border border-border bg-muted p-4 flex items-center justify-between">
             <div>
               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Factura / Servicio</p>
               <p className="text-base font-bold text-foreground mt-0.5">{item.title}</p>
@@ -125,7 +125,7 @@ export function PayVencimientoModal({ open, onClose, item }: PayVencimientoModal
             </div>
             <div className="text-right">
               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Monto</p>
-              <p className="text-lg font-extrabold text-primary tabular-nums">
+              <p className="text-lg font-extrabold text-foreground tabular-nums">
                 {formatCurrency(item.amount, item.currency)}
               </p>
             </div>
@@ -134,12 +134,12 @@ export function PayVencimientoModal({ open, onClose, item }: PayVencimientoModal
           {/* Register Expense Toggle */}
           <div className="flex items-center justify-between rounded-2xl border border-border/60 bg-muted/20 p-3.5">
             <div className="flex items-center gap-3">
-              <span className="flex size-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
+              <span className="flex size-9 items-center justify-center rounded-xl bg-muted text-foreground">
                 <Wallet className="size-4.5" />
               </span>
               <div>
                 <p className="text-xs font-semibold text-foreground">Registrar el gasto en EN MANO</p>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   Descuenta automáticamente el saldo de tu cuenta.
                 </p>
               </div>
@@ -152,7 +152,7 @@ export function PayVencimientoModal({ open, onClose, item }: PayVencimientoModal
           </div>
 
           {!hasEligibleAccount && (
-            <p className="text-[11px] font-medium text-warning/90 bg-warning/10 p-2.5 rounded-xl border border-warning/20 text-center">
+            <p className="text-xs font-medium text-warning/90 bg-warning/10 p-2.5 rounded-xl border border-warning/20 text-center">
               No tenés ninguna cuenta en {item.currency}. Podés marcarlo como pagado, pero el movimiento no se va a
               registrar.
             </p>
@@ -214,7 +214,7 @@ export function PayVencimientoModal({ open, onClose, item }: PayVencimientoModal
           )}
 
           {item.autoRenew && item.frequency !== "one_time" && (
-            <p className="text-[11px] text-success/90 font-medium bg-success/10 p-2.5 rounded-xl border border-success/20 text-center">
+            <p className="text-xs text-success/90 font-medium bg-success/10 p-2.5 rounded-xl border border-success/20 text-center">
               💡 Al confirmar, este servicio auto-renovará su vencimiento para el próximo ciclo.
             </p>
           )}
@@ -234,7 +234,7 @@ export function PayVencimientoModal({ open, onClose, item }: PayVencimientoModal
               type="button"
               onClick={handleConfirm}
               disabled={submitting}
-              className="flex-1 bg-success hover:bg-success text-white font-semibold shadow-success/20 py-5"
+              className="flex-1 font-semibold py-5"
             >
               {submitting ? (
                 <>

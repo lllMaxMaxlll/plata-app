@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/responsive-dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useFinance } from "./finance-provider"
-import { formatShort } from "@/lib/finance-data"
+import { formatShares, formatShort } from "@/lib/finance-data"
 import { toast } from "sonner"
 import { Input } from "@/components/ui/input"
 import { DateStringPicker } from "@/components/ui/date-picker"
@@ -138,10 +138,10 @@ export function StockTradeModal({
 
   return (
     <ResponsiveDialog open={open} onOpenChange={(isOpen) => !isOpen && !loading && onClose()}>
-      <ResponsiveDialogContent className="w-full sm:max-w-xl max-w-[calc(100vw-2rem)] h-auto max-h-[90vh] rounded-xl bg-card border border-border p-6 shadow-2xl overflow-y-auto overflow-x-hidden transition-all duration-200">
+      <ResponsiveDialogContent className="w-full sm:max-w-xl max-w-[calc(100vw-2rem)] h-auto max-h-[90vh] rounded-xl bg-card border-2 border-line p-6 shadow-md overflow-y-auto overflow-x-hidden transition-all duration-200">
         <ResponsiveDialogHeader className="text-left pb-1">
           <div className="flex items-center gap-2.5">
-            <span className="flex size-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
+            <span className="flex size-9 items-center justify-center rounded-xl bg-muted text-foreground">
               <TrendingUp className="size-5" />
             </span>
             <div>
@@ -192,7 +192,7 @@ export function StockTradeModal({
                 value={symbol}
                 disabled
                 required
-                className="h-10 text-sm uppercase font-semibold rounded-xl border-border bg-card/60"
+                className="h-11 md:h-10 text-sm uppercase font-semibold rounded-xl border-border bg-card/60"
               />
             ) : type === "buy" ? (
               watchlist.length === 0 ? (
@@ -250,14 +250,14 @@ export function StockTradeModal({
                 <SelectTrigger className="w-full rounded-xl border-border bg-card/60">
                   <SelectValue>
                     {selectedHoldingItem
-                      ? `${selectedHoldingItem.symbol} - ${selectedHoldingItem.name} (${selectedHoldingItem.shares} disp.)`
+                      ? `${selectedHoldingItem.symbol} - ${selectedHoldingItem.name} (${formatShares(selectedHoldingItem.shares)})`
                       : "Seleccionar de tus tenencias..."}
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   {holdings.map((h) => (
                     <SelectItem key={h.symbol} value={h.symbol}>
-                      {h.symbol} - {h.name} ({h.shares} disponibles)
+                      {h.symbol} - {h.name} ({formatShares(h.shares)})
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -276,7 +276,7 @@ export function StockTradeModal({
                   <button
                     type="button"
                     onClick={() => setShares(sharesOwned)}
-                    className="text-[11px] font-bold text-primary hover:underline cursor-pointer"
+                    className="text-xs font-bold text-foreground hover:underline cursor-pointer"
                   >
                     Usar máx ({sharesOwned})
                   </button>
@@ -298,7 +298,7 @@ export function StockTradeModal({
                   setShares(val)
                 }}
                 required
-                className="h-10 text-sm font-semibold rounded-xl border-border bg-card/60"
+                className="h-11 md:h-10 text-sm font-semibold rounded-xl border-border bg-card/60"
               />
             </div>
 
@@ -316,7 +316,7 @@ export function StockTradeModal({
                 value={price || ""}
                 onChange={(e) => setPrice(Math.max(0, parseFloat(e.target.value) || 0))}
                 required
-                className="h-10 text-sm font-semibold rounded-xl border-border bg-card/60"
+                className="h-11 md:h-10 text-sm font-semibold rounded-xl border-border bg-card/60"
               />
             </div>
           </div>

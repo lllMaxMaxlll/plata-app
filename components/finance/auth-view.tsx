@@ -75,7 +75,7 @@ export function AuthView() {
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-6 py-12 md:max-w-lg md:px-0">
-      <Card className="p-8 md:p-10 shadow-xl">
+      <Card className="border-line p-8 md:p-10 shadow-lg">
         <div className="mb-8 flex flex-col items-center text-center">
           <AppIcon className="mb-4 size-16" />
           <h1 className="text-4xl font-extrabold tracking-tighter">EN MANO</h1>
@@ -95,8 +95,8 @@ export function AuthView() {
                   setError(null)
                   setSuccess(null)
                 }}
-                className={`flex-1 rounded-full py-2 text-sm font-medium transition-colors ${
-                  mode === m ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"
+                className={`flex-1 min-h-11 rounded-full py-2 text-sm font-medium transition-colors ${
+                  mode === m ? "bg-foreground text-background" : "text-muted-foreground"
                 } disabled:opacity-50`}
               >
                 {m === "login" ? "Iniciar sesión" : "Crear cuenta"}
@@ -159,7 +159,7 @@ export function AuthView() {
                   setError(null)
                   setSuccess(null)
                 }}
-                className="text-xs font-semibold text-primary hover:underline cursor-pointer"
+                className="touch text-xs font-semibold text-foreground underline underline-offset-2 cursor-pointer"
               >
                 ¿Olvidaste tu contraseña?
               </button>

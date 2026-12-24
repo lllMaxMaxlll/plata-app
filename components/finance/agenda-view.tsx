@@ -43,8 +43,10 @@ export function AgendaView() {
 
   const groups: { title: string; items: AgendaItem[] }[] = [
     { title: "Vencido", items: agenda.filter((i) => i.urgency === "overdue") },
-    { title: "Esta semana", items: agenda.filter((i) => i.urgency !== "overdue" && (i.daysUntil ?? 0) <= 7) },
-    { title: "Más adelante", items: agenda.filter((i) => i.urgency !== "overdue" && (i.daysUntil ?? 0) > 7) },
+    { title: "Esta semana", items: agenda.filter((i) => i.urgency !== "overdue" && i.daysUntil !== null && i.daysUntil <= 7) },
+    // Un service sin fecha no es "esta semana": lo que apura son los km.
+    { title: "Por kilometraje", items: agenda.filter((i) => i.urgency !== "overdue" && i.daysUntil === null) },
+    { title: "Más adelante", items: agenda.filter((i) => i.urgency !== "overdue" && i.daysUntil !== null && i.daysUntil > 7) },
   ].filter((g) => g.items.length > 0)
 
   // Lo que hay que pagar en la semana, vencidos incluidos: el número que
@@ -62,7 +64,7 @@ export function AgendaView() {
         route="agenda"
         description="Vencimientos y services en una sola línea de tiempo."
         actions={
-          <Button size="sm" onClick={() => setEditing("new")}>
+          <Button size="sm" variant="outline" onClick={() => setEditing("new")}>
             <Plus />
             Vencimiento
           </Button>
@@ -79,21 +81,21 @@ export function AgendaView() {
                   key={day.toISOString()}
                   className={cn(
                     "rounded-[10px] border-2 border-border py-1.5 text-center",
-                    i === 0 ? "bg-ink text-lime dark:bg-lime dark:text-ink" : busy ? "bg-coral text-ink" : "bg-card"
+                    i === 0 ? "border-foreground bg-foreground text-background" : busy ? "bg-coral text-ink" : "bg-card"
                   )}
                 >
-                  <span className="block text-[11px] font-semibold">{format(day, "EEEEEE", { locale: es })}</span>
+                  <span className="block text-xs font-semibold">{format(day, "EEEEEE", { locale: es })}</span>
                   <span className="block text-base font-extrabold leading-tight">{format(day, "d")}</span>
                 </li>
               )
             })}
           </ol>
 
-          <section className="rounded-2xl border-2 border-border bg-card p-4 text-card-foreground shadow-sm">
+          <section className="rounded-2xl border-2 border-line bg-card p-4 text-card-foreground shadow-md">
             <p className="text-sm font-bold">A pagar esta semana</p>
             <p className="mt-1 text-3xl font-extrabold tracking-tighter">{mask(formatShort(toPayARS, "ARS"))}</p>
             {toPayUSD > 0 && <p className="text-lg font-extrabold">+ {mask(formatShort(toPayUSD, "USD"))}</p>}
-            <p className="mt-2 font-mono text-[11px]">
+            <p className="mt-2 text-xs">
               {toPay.length} {toPay.length === 1 ? "vencimiento" : "vencimientos"}
               {overdue > 0 && ` · ${overdue} ${overdue === 1 ? "vencido" : "vencidos"}`}
             </p>
@@ -114,7 +116,7 @@ export function AgendaView() {
           ) : (
             groups.map((group) => (
               <section key={group.title}>
-                <h2 className="mb-2 font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   {group.title}
                 </h2>
                 <ul className="space-y-2.5">
@@ -157,7 +159,7 @@ function AllDueItems({ onEdit }: { onEdit: (item: DueItem) => void }) {
 
   return (
     <section>
-      <h2 className="mb-2 font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+      <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
         Todos los vencimientos
       </h2>
       <ul className="divide-y-[1.5px] divide-dashed divide-border rounded-2xl border-2 border-border bg-card px-3.5">
@@ -167,7 +169,7 @@ function AllDueItems({ onEdit }: { onEdit: (item: DueItem) => void }) {
             <li key={item.id} className="flex items-center gap-2 py-2.5">
               <span className={cn("min-w-0 flex-1", paid && "text-muted-foreground")}>
                 <span className="block truncate text-sm font-bold">{item.title}</span>
-                <span className="block font-mono text-[11px] text-muted-foreground">
+                <span className="block text-xs text-muted-foreground">
                   {paid ? "pagado" : `vence ${format(parseISO(item.dueDate), "d/M/yyyy")}`} · {FREQUENCY_LABELS[item.frequency]}
                 </span>
               </span>
@@ -205,7 +207,7 @@ function AgendaCard({ item, onPay }: { item: AgendaItem; onPay: (item: DueItem) 
         <IconTile Icon={agendaIcon(item, vehicle?.type)} className={agendaTone(item)} />
         <div className="min-w-0 flex-1">
           <p className="truncate font-bold">{item.title}</p>
-          <p className="font-mono text-[11px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             {agendaWhen(item)}
             {item.kind === "due" && ` · vence ${format(parseISO(item.date), "d/M")}`}
             {account && ` · ${account.name}`}
@@ -225,7 +227,7 @@ function AgendaCard({ item, onPay }: { item: AgendaItem; onPay: (item: DueItem) 
           <div className="h-2 overflow-hidden rounded-full border-[1.5px] border-border bg-background">
             <div className="h-full bg-foreground" style={{ width: `${item.progress * 100}%` }} />
           </div>
-          <p className="mt-1 font-mono text-[10px] text-muted-foreground">
+          <p className="mt-1 text-xs text-muted-foreground">
             vas {item.currentOdometer.toLocaleString("es-AR")} km · service a los{" "}
             {item.targetOdometer?.toLocaleString("es-AR")} km
           </p>
@@ -234,7 +236,7 @@ function AgendaCard({ item, onPay }: { item: AgendaItem; onPay: (item: DueItem) 
 
       <div className="mt-3 flex flex-wrap gap-2">
         {item.kind === "due" ? (
-          <Button size="sm" onClick={() => onPay(item.item)} className="bg-lime text-ink hover:bg-lime/80">
+          <Button size="sm" variant={(item.daysUntil ?? 0) <= 7 ? "default" : "outline"} onClick={() => onPay(item.item)}>
             {account ? `Pagar con ${account.name}` : "Pagar"}
           </Button>
         ) : (

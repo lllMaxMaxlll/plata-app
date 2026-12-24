@@ -42,14 +42,14 @@ function NumberField({
 }) {
   return (
     <label className="block space-y-1">
-      <span className="font-mono text-[10px] font-semibold uppercase text-muted-foreground">{label}</span>
+      <span className="text-xs font-semibold uppercase text-muted-foreground">{label}</span>
       <Input
         type="number"
         inputMode="decimal"
         value={value}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
-        className="h-10 font-mono text-sm"
+        className="h-11 md:h-10 font-mono text-sm"
       />
     </label>
   )
@@ -247,12 +247,12 @@ export function ProjectionsView() {
                   )}
                 >
                   <div className="flex items-start gap-3">
-                    <span className="flex size-8 shrink-0 items-center justify-center rounded-full border-2 border-border bg-lime font-mono text-sm font-bold text-ink">
+                    <span className="flex size-8 shrink-0 items-center justify-center rounded-full border-2 border-border bg-muted font-mono text-sm font-bold">
                       {idx + 1}
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-extrabold">{goal.name}</p>
-                      <span className="mt-0.5 inline-flex items-center gap-1 rounded-full border-[1.5px] border-border px-1.5 py-0.5 font-mono text-[10px] font-semibold">
+                      <span className="mt-0.5 inline-flex items-center gap-1 rounded-full border-[1.5px] border-border px-1.5 py-0.5 text-xs font-semibold">
                         {goal.kind === "reserve" ? <ShieldCheck className="size-3" /> : <ShoppingBag className="size-3" />}
                         {goal.kind === "reserve" ? "reserva" : "compra"}
                       </span>
@@ -264,7 +264,7 @@ export function ProjectionsView() {
                   <p className="text-lg font-extrabold tracking-tight">{res?.estimatedDateLabel ?? "Lista 🙌"}</p>
                   {res && isAchievedInHorizon && goal.currency !== "ARS" && (
                     <p
-                      className="font-mono text-[10px] text-muted-foreground"
+                      className="text-xs text-muted-foreground"
                       title="Costo estimado al momento de alcanzarla, ya inflacionado y al tipo de cambio proyectado"
                     >
                       ≈ {formatShort(costInDisplayCurrency, "ARS")} de ese momento
@@ -272,9 +272,9 @@ export function ProjectionsView() {
                   )}
 
                   <div className="mt-3 h-2 overflow-hidden rounded-full border-[1.5px] border-border bg-background">
-                    <div className="h-full bg-grape" style={{ width: `${coveragePercent}%` }} />
+                    <div className="h-full bg-foreground" style={{ width: `${coveragePercent}%` }} />
                   </div>
-                  <p className="mt-1 font-mono text-[10px] text-muted-foreground">{coveragePercent}% cubierto{(goal.paidAmount ?? 0) > 0 ? ` · ya pagaste ${formatShort(goal.paidAmount!, goal.currency)}` : " con lo que tenés hoy"}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">{coveragePercent}% cubierto{(goal.paidAmount ?? 0) > 0 ? ` · ya pagaste ${formatShort(goal.paidAmount!, goal.currency)}` : " con lo que tenés hoy"}</p>
 
                   <div className="mt-3 flex items-center gap-1 border-t-[1.5px] border-dashed border-border pt-2">
                     <Button
@@ -347,7 +347,7 @@ export function ProjectionsView() {
         </section>
 
         <details className="rounded-2xl border-2 border-border bg-card p-4">
-          <summary className="cursor-pointer font-extrabold">Supuestos</summary>
+          <summary className="min-h-11 content-center cursor-pointer font-extrabold">Supuestos</summary>
           <p className="mt-1 text-xs text-muted-foreground">Por año, en porcentaje. Dólar de hoy: {formatShort(exchangeRate, "ARS")}.</p>
           <div className="mt-3 grid grid-cols-2 gap-3">
             <NumberField label="Inflación" value={String(annualInflation)} onChange={(v) => updateMacroSettings({ annualInflation: percent(v) })} />

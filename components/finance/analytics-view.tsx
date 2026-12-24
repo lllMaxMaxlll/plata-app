@@ -1,8 +1,12 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { Bike, Car, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, TrendingDown, TrendingUp, Truck } from "lucide-react"
 import { useFinance } from "./finance-provider"
+import { useUI } from "./ui-context"
+import { useNetWorth, useToARS } from "./use-lucas-data"
+import { categoryIcon, useCategoryColor } from "./use-category-style"
+import { NEUTRAL_CATEGORY_COLOR, topWithRest } from "@/lib/category-style"
 import { formatCompact, formatShort, transactionCurrency, type Transaction, type Currency } from "@/lib/finance-data"
 import { Button } from "@/components/ui/button"
 import { isSpending } from "@/lib/cash-flow"
@@ -13,32 +17,56 @@ import { Segmented } from "./segmented"
 import { TransactionList } from "./transaction-list"
 import { IconTile, pageClass } from "./lucas-ui"
 
+/** "ALL" suma las dos monedas en pesos, igual que Plata. */
+type Scope = "ALL" | Currency
+
+/** Clave interna de "Otras": no puede chocar con el nombre de una categoría. */
+const REST = "\u0000rest"
+const categoryLabel = (key: string) => (key === REST ? "Otras" : key)
+
 interface AnalyticsViewProps {
   onEditTransaction: (tx: Transaction) => void
 }
 
 export function AnalyticsView({ onEditTransaction }: AnalyticsViewProps) {
-  const { transactions, getAccount, categories, vehicles, vehicleLogs } = useFinance()
-  const [selectedCurrency, setSelectedCurrency] = useState<Currency>("ARS")
-  
+  const { transactions, getAccount, vehicles, vehicleLogs } = useFinance()
+  const { mask } = useUI()
+  const toARS = useToARS()
+  const { fxRate } = useNetWorth()
+  const colorOf = useCategoryColor()
+  const getCategoryColor = (key: string) => (key === REST ? NEUTRAL_CATEGORY_COLOR : colorOf(key))
+  const [scope, setScope] = useState<Scope>("ALL")
+  // La moneda en la que se escriben los importes de la pantalla.
+  const displayCurrency: Currency = scope === "USD" ? "USD" : "ARS"
+
+  const inScope = useCallback(
+    (t: Transaction) => {
+      const currency = transactionCurrency(t, getAccount(t.accountId))
+      return scope === "ALL" || currency === scope
+    },
+    [getAccount, scope]
+  )
+  const amountOf = useCallback((t: Transaction) => (scope === "ALL" ? toARS(t) : t.amount), [scope, toARS])
+
   const expenseTransactions = useMemo(() => {
     return transactions.filter(isSpending)
   }, [transactions])
 
   const availableMonthsByCurrency = useMemo(() => {
-    const monthSets: Record<Currency, Set<string>> = {
+    const monthSets: Record<Scope, Set<string>> = {
+      ALL: new Set<string>(),
       ARS: new Set<string>(),
       USD: new Set<string>(),
     }
     for (const t of expenseTransactions) {
       if (!t.date) continue
       const currency = transactionCurrency(t, getAccount(t.accountId))
-      if (!currency) continue
       const dateObj = new Date(t.date)
       if (isNaN(dateObj.getTime())) continue
       const year = dateObj.getFullYear()
       const month = String(dateObj.getMonth() + 1).padStart(2, "0")
-      monthSets[currency].add(`${year}-${month}`)
+      monthSets.ALL.add(`${year}-${month}`)
+      if (currency) monthSets[currency].add(`${year}-${month}`)
     }
 
     const currentMonth = (() => {
@@ -49,14 +77,15 @@ export function AnalyticsView({ onEditTransaction }: AnalyticsViewProps) {
     })()
 
     return {
+      ALL: [...monthSets.ALL].sort((a, b) => b.localeCompare(a)),
       ARS: [...monthSets.ARS].sort((a, b) => b.localeCompare(a)),
       USD: [...monthSets.USD].sort((a, b) => b.localeCompare(a)),
       fallback: currentMonth,
     }
   }, [expenseTransactions, getAccount])
 
-  const availableMonths = availableMonthsByCurrency[selectedCurrency].length > 0
-    ? availableMonthsByCurrency[selectedCurrency]
+  const availableMonths = availableMonthsByCurrency[scope].length > 0
+    ? availableMonthsByCurrency[scope]
     : [availableMonthsByCurrency.fallback]
 
   const currencyActivity = useMemo(() => {
@@ -87,12 +116,15 @@ export function AnalyticsView({ onEditTransaction }: AnalyticsViewProps) {
     }
   }, [availableMonths, comparisonMonth, selectedMonth])
 
-  function handleCurrencyChange(currency: Currency) {
-    const months = availableMonthsByCurrency[currency]
+  function handleScopeChange(next: Scope) {
+    const months = availableMonthsByCurrency[next]
     const nextMonths = months.length > 0 ? months : [availableMonthsByCurrency.fallback]
-    setSelectedCurrency(currency)
-    setSelectedMonth(nextMonths[0])
-    setComparisonMonth(nextMonths[1] || "none")
+    setScope(next)
+    // El mes elegido se mantiene si existe en la otra vista: se está comparando lo mismo.
+    if (!nextMonths.includes(selectedMonth)) {
+      setSelectedMonth(nextMonths[0])
+      setComparisonMonth(nextMonths[1] || "none")
+    }
     setExpandedCategory(null)
   }
 
@@ -104,18 +136,13 @@ export function AnalyticsView({ onEditTransaction }: AnalyticsViewProps) {
     return `${monthName.charAt(0).toUpperCase() + monthName.slice(1)} ${year}`
   }
 
-  const getCategoryColor = (catName: string) => {
-    return categories.find((c) => c.name === catName)?.color ?? "oklch(0.66 0.18 350)"
-  }
-
   const analyticsData = useMemo(() => {
     const selectedMap = new Map<string, number>()
     const selectedTxs: Transaction[] = []
     const comparisonMap = new Map<string, number>()
 
     for (const t of expenseTransactions) {
-      const currency = transactionCurrency(t, getAccount(t.accountId))
-      if (currency !== selectedCurrency) continue
+      if (!inScope(t)) continue
 
       const dateObj = new Date(t.date)
       const year = dateObj.getFullYear()
@@ -123,10 +150,10 @@ export function AnalyticsView({ onEditTransaction }: AnalyticsViewProps) {
       const tMonth = `${year}-${month}`
 
       if (tMonth === selectedMonth) {
-        selectedMap.set(t.category, (selectedMap.get(t.category) ?? 0) + t.amount)
+        selectedMap.set(t.category, (selectedMap.get(t.category) ?? 0) + amountOf(t))
         selectedTxs.push(t)
       } else if (tMonth === comparisonMonth) {
-        comparisonMap.set(t.category, (comparisonMap.get(t.category) ?? 0) + t.amount)
+        comparisonMap.set(t.category, (comparisonMap.get(t.category) ?? 0) + amountOf(t))
       }
     }
 
@@ -160,11 +187,11 @@ export function AnalyticsView({ onEditTransaction }: AnalyticsViewProps) {
       totalPercentChange,
       transactions: selectedTxs,
     }
-  }, [expenseTransactions, selectedMonth, comparisonMonth, selectedCurrency, getAccount])
+  }, [expenseTransactions, selectedMonth, comparisonMonth, inScope, amountOf])
 
   const trendData = useMemo(() => {
     const lastMonths = [...availableMonths].slice(0, trendMonths).reverse()
-    const categoriesSet = new Set<string>()
+    const totalsByCategory = new Map<string, number>()
 
     const chartData = lastMonths.map((m) => {
       const row: Record<string, any> = { month: m }
@@ -176,8 +203,7 @@ export function AnalyticsView({ onEditTransaction }: AnalyticsViewProps) {
       row.label = `${labelShort.charAt(0).toUpperCase() + labelShort.slice(1)} ${year.slice(2)}`
 
       for (const t of expenseTransactions) {
-        const currency = transactionCurrency(t, getAccount(t.accountId))
-        if (currency !== selectedCurrency) continue
+        if (!inScope(t)) continue
 
         const tDateObj = new Date(t.date)
         const tYear = tDateObj.getFullYear()
@@ -185,9 +211,10 @@ export function AnalyticsView({ onEditTransaction }: AnalyticsViewProps) {
         const tMonthStr = `${tYear}-${tMonth}`
 
         if (tMonthStr === m) {
-          categoriesSet.add(t.category)
-          row[t.category] = (row[t.category] ?? 0) + t.amount
-          monthTotal += t.amount
+          const amount = amountOf(t)
+          totalsByCategory.set(t.category, (totalsByCategory.get(t.category) ?? 0) + amount)
+          row[t.category] = (row[t.category] ?? 0) + amount
+          monthTotal += amount
         }
       }
 
@@ -195,7 +222,15 @@ export function AnalyticsView({ onEditTransaction }: AnalyticsViewProps) {
       return row
     })
 
-    const categoriesList = Array.from(categoriesSet)
+    // Con todas las categorías el gráfico no se lee: las cinco que más pesan y el resto junto.
+    const { top, rest } = topWithRest([...totalsByCategory].map(([category, amount]) => ({ category, amount })))
+    const categoriesList = top.map((r) => r.category)
+    if (rest > 0) {
+      for (const row of chartData) {
+        row[REST] = row.total - categoriesList.reduce((sum, c) => sum + (row[c] ?? 0), 0)
+      }
+      categoriesList.push(REST)
+    }
     const maxTotal = Math.max(...chartData.map((d) => d.total), 1)
     const avgTotal = chartData.length > 0 ? chartData.reduce((acc, d) => acc + d.total, 0) / chartData.length : 0
 
@@ -205,7 +240,7 @@ export function AnalyticsView({ onEditTransaction }: AnalyticsViewProps) {
       maxTotal,
       avgTotal,
     }
-  }, [availableMonths, expenseTransactions, selectedCurrency, getAccount, trendMonths])
+  }, [availableMonths, expenseTransactions, inScope, amountOf, trendMonths])
 
   const sortedCategoryRows = useMemo(() => {
     if (!analyticsData.rows) return []
@@ -246,9 +281,10 @@ export function AnalyticsView({ onEditTransaction }: AnalyticsViewProps) {
           logCurrency = acc.currency
         }
       }
-      if (logCurrency !== selectedCurrency) return
-      
-      vehicleMap.set(l.vehicleId, (vehicleMap.get(l.vehicleId) ?? 0) + l.amount)
+      if (scope !== "ALL" && logCurrency !== scope) return
+
+      const amount = scope === "ALL" && logCurrency === "USD" ? l.amount * fxRate : l.amount
+      vehicleMap.set(l.vehicleId, (vehicleMap.get(l.vehicleId) ?? 0) + amount)
     })
     
     return [...vehicleMap.entries()]
@@ -264,8 +300,11 @@ export function AnalyticsView({ onEditTransaction }: AnalyticsViewProps) {
       })
       .filter(r => r.amount > 0)
       .sort((a, b) => b.amount - a.amount)
-  }, [vehicles, vehicleLogs, selectedMonth, selectedCurrency, getAccount])
+  }, [vehicles, vehicleLogs, selectedMonth, scope, fxRate, getAccount])
 
+  const { top: shareTop, rest: shareRest } = topWithRest(analyticsData.rows)
+  const shareRows: { category: string; amount: number }[] =
+    shareRest > 0 ? [...shareTop, { category: REST, amount: shareRest }] : shareTop
   const maxRowVal = analyticsData.rows[0]?.amount ?? 1
   const monthIndex = availableMonths.indexOf(selectedMonth)
   const compareLabel = comparisonMonth === "none" ? null : formatMonthName(comparisonMonth)
@@ -315,7 +354,7 @@ export function AnalyticsView({ onEditTransaction }: AnalyticsViewProps) {
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="font-mono text-[11px] font-semibold text-muted-foreground">vs</span>
+          <span className="text-xs font-semibold text-muted-foreground">vs</span>
           <OptionSelect
             ariaLabel="Comparar con"
             value={comparisonMonth}
@@ -330,24 +369,25 @@ export function AnalyticsView({ onEditTransaction }: AnalyticsViewProps) {
 
         <Segmented
           ariaLabel="Moneda de los movimientos"
-          value={selectedCurrency}
-          onValueChange={handleCurrencyChange}
+          value={scope}
+          onValueChange={handleScopeChange}
           className="sm:ml-auto"
           options={[
-            { value: "ARS", label: <>ARS <span className="font-mono text-[10px] opacity-70">{currencyActivity.ARS}</span></> },
-            { value: "USD", label: <>USD <span className="font-mono text-[10px] opacity-70">{currencyActivity.USD}</span></> },
+            { value: "ALL", label: "Todo en pesos" },
+            { value: "ARS", label: <>ARS <span className="font-mono text-xs opacity-70">{currencyActivity.ARS}</span></> },
+            { value: "USD", label: <>USD <span className="font-mono text-xs opacity-70">{currencyActivity.USD}</span></> },
           ]}
         />
       </div>
 
       {/* Resumen del mes */}
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-        <section className="rounded-3xl border-2 border-border bg-card p-4 text-card-foreground shadow-md md:col-span-2">
+        <section className="rounded-3xl border-2 border-line bg-card p-4 text-card-foreground shadow-md md:col-span-2">
           <p className="text-sm font-bold">Gastaste en {formatMonthName(selectedMonth)}</p>
           <p className="mt-1 text-[2.5rem] leading-none font-extrabold tracking-tighter">
-            {formatShort(analyticsData.total, selectedCurrency)}
+            {mask(formatShort(analyticsData.total, displayCurrency))}
           </p>
-          <div className="mt-3 flex flex-wrap items-center gap-2 font-mono text-[11px] font-semibold">
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-semibold">
             {compareLabel === null ? (
               <span>Elegí un mes para comparar</span>
             ) : analyticsData.totalPercentChange === null ? (
@@ -366,17 +406,22 @@ export function AnalyticsView({ onEditTransaction }: AnalyticsViewProps) {
                 </span>
                 <span>
                   {analyticsData.totalDiff > 0 ? "más" : "menos"} que en {compareLabel} (
-                  {formatShort(analyticsData.comparisonTotal, selectedCurrency)})
+                  {mask(formatShort(analyticsData.comparisonTotal, displayCurrency))})
                 </span>
               </>
             )}
           </div>
+          {scope === "ALL" && currencyActivity.USD > 0 && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              Los gastos en dólares van convertidos a {formatShort(fxRate, "ARS")}, la cotización actual.
+            </p>
+          )}
         </section>
 
         <section className="rounded-3xl border-2 border-border bg-card p-4">
           <p className="text-sm font-bold">Promedio de {trendMonths} meses</p>
-          <p className="mt-1 text-3xl font-extrabold tracking-tighter">{formatShort(trendData.avgTotal, selectedCurrency)}</p>
-          <p className="mt-3 font-mono text-[11px] text-muted-foreground">
+          <p className="mt-1 text-3xl font-extrabold tracking-tighter">{mask(formatShort(trendData.avgTotal, displayCurrency))}</p>
+          <p className="mt-3 text-xs text-muted-foreground">
             {vsAverage === null
               ? "sin historial para promediar"
               : `${formatMonthName(selectedMonth).split(" ")[0]} está ${Math.abs(Math.round(vsAverage * 100))}% ${vsAverage > 0 ? "arriba" : "abajo"}`}
@@ -409,7 +454,7 @@ export function AnalyticsView({ onEditTransaction }: AnalyticsViewProps) {
           max={trendData.maxTotal}
           average={trendData.avgTotal}
           selected={selectedMonth}
-          currency={selectedCurrency}
+          currency={displayCurrency}
           colorOf={getCategoryColor}
           onSelect={selectMonth}
         />
@@ -437,17 +482,17 @@ export function AnalyticsView({ onEditTransaction }: AnalyticsViewProps) {
 
         {analyticsData.rows.length === 0 ? (
           <p className="rounded-2xl border-2 border-dashed border-border py-8 text-center text-sm text-muted-foreground">
-            No hay gastos en {selectedCurrency} en {formatMonthName(selectedMonth)}.
+            No hay gastos{scope === "ALL" ? "" : ` en ${scope}`} en {formatMonthName(selectedMonth)}.
           </p>
         ) : (
           <>
             <div className="flex h-6 overflow-hidden rounded-lg border-2 border-border">
-              {analyticsData.rows.map((r) => (
+              {shareRows.map((r) => (
                 <span
                   key={r.category}
                   className="h-full border-r-2 border-border last:border-r-0"
                   style={{ width: `${(r.amount / analyticsData.total) * 100}%`, background: getCategoryColor(r.category) }}
-                  title={`${r.category} ${Math.round((r.amount / analyticsData.total) * 100)}%`}
+                  title={`${categoryLabel(r.category)} ${Math.round((r.amount / analyticsData.total) * 100)}%`}
                 />
               ))}
             </div>
@@ -467,18 +512,15 @@ export function AnalyticsView({ onEditTransaction }: AnalyticsViewProps) {
                     >
                       <div className="flex items-center justify-between gap-3">
                         <span className="flex min-w-0 items-center gap-2">
-                          <span
-                            className="size-3 shrink-0 rounded-[4px] border-[1.5px] border-border"
-                            style={{ background: getCategoryColor(r.category) }}
-                          />
+                          <IconTile Icon={categoryIcon(r.category)} color={getCategoryColor(r.category)} />
                           <span className="truncate font-bold">{r.category}</span>
-                          <span className="shrink-0 font-mono text-[11px] text-muted-foreground">{Math.round(share * 100)}%</span>
+                          <span className="shrink-0 font-mono text-xs text-muted-foreground">{Math.round(share * 100)}%</span>
                         </span>
                         <span className="flex shrink-0 items-center gap-2">
                           {r.percentChange !== null && (
                             <span
                               className={cn(
-                                "rounded-full border-[1.5px] border-border px-1.5 py-0.5 font-mono text-[10px] font-semibold",
+                                "rounded-full border-[1.5px] border-border px-1.5 py-0.5 font-mono text-xs font-semibold",
                                 Math.round(r.percentChange) > 0 ? "bg-coral text-ink" : "bg-card"
                               )}
                             >
@@ -487,7 +529,7 @@ export function AnalyticsView({ onEditTransaction }: AnalyticsViewProps) {
                                 : `${r.percentChange > 0 ? "▲" : "▼"} ${Math.abs(Math.round(r.percentChange))}%`}
                             </span>
                           )}
-                          <span className="font-mono text-sm font-semibold">{formatShort(r.amount, selectedCurrency)}</span>
+                          <span className="font-mono text-sm font-semibold">{mask(formatShort(r.amount, displayCurrency))}</span>
                           {isExpanded ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
                         </span>
                       </div>
@@ -521,7 +563,7 @@ export function AnalyticsView({ onEditTransaction }: AnalyticsViewProps) {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline justify-between gap-2">
                       <span className="truncate font-bold">{v.name}</span>
-                      <span className="font-mono text-sm font-semibold">{formatShort(v.amount, selectedCurrency)}</span>
+                      <span className="font-mono text-sm font-semibold">{mask(formatShort(v.amount, displayCurrency))}</span>
                     </div>
                     <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted">
                       <div
@@ -564,6 +606,7 @@ function TrendBars({
   colorOf: (category: string) => string
   onSelect: (month: string) => void
 }) {
+  const { mask } = useUI()
   const many = data.length > 6
   return (
     <div>
@@ -585,17 +628,17 @@ function TrendBars({
               type="button"
               onClick={() => onSelect(month)}
               aria-pressed={active}
-              aria-label={`${row.label}: ${formatShort(total, currency)}`}
+              aria-label={`${row.label}: ${mask(formatShort(total, currency))}`}
               className="group flex h-full min-w-0 flex-1 cursor-pointer flex-col items-center justify-end"
             >
               <span
                 className={cn(
-                  "mb-1 font-mono text-[10px] font-semibold whitespace-nowrap",
+                  "relative z-20 mb-1 rounded bg-card font-mono text-xs font-semibold whitespace-nowrap",
                   many && "hidden sm:block",
                   active ? "text-foreground" : "text-muted-foreground"
                 )}
               >
-                {total > 0 ? formatCompact(total, currency) : ""}
+                {total > 0 ? mask(formatCompact(total, currency)) : ""}
               </span>
               <span
                 className={cn(
@@ -625,8 +668,8 @@ function TrendBars({
           <span
             key={String(row.month)}
             className={cn(
-              "min-w-0 flex-1 truncate text-center font-mono text-[10px]",
-              String(row.month) === selected ? "rounded bg-lime font-semibold text-ink" : "text-muted-foreground"
+              "min-w-0 flex-1 truncate text-center text-xs",
+              String(row.month) === selected ? "rounded bg-foreground font-semibold text-background" : "text-muted-foreground"
             )}
           >
             {String(row.label).split(" ")[0]}
@@ -638,7 +681,7 @@ function TrendBars({
           {categories.map((category) => (
             <li key={category} className="flex items-center gap-1.5">
               <span className="size-2.5 rounded-[3px] border-[1.5px] border-border" style={{ background: colorOf(category) }} />
-              {category}
+              {categoryLabel(category)}
             </li>
           ))}
         </ul>

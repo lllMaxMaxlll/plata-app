@@ -135,7 +135,7 @@ export function AddVehicleSheet({
 
   return (
     <ResponsiveDialog open={open} onOpenChange={(isOpen) => !isOpen && !submitting && onClose()}>
-      <ResponsiveDialogContent className="w-full sm:max-w-xl max-w-[calc(100%-2rem)] h-auto rounded-xl bg-card border border-border p-6 shadow-2xl overflow-y-auto max-h-[90vh] transition-all duration-200">
+      <ResponsiveDialogContent className="w-full sm:max-w-xl max-w-[calc(100%-2rem)] h-auto rounded-xl bg-card border-2 border-line p-6 shadow-md overflow-y-auto max-h-[90vh] transition-all duration-200">
         <ResponsiveDialogHeader className="text-left pb-1">
           <ResponsiveDialogTitle className="text-lg font-semibold tracking-tight text-foreground">
             {vehicle ? "Editar vehículo" : "Nuevo vehículo"}
@@ -159,7 +159,7 @@ export function AddVehicleSheet({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Ej. Mi Honda GLH, El auto familiar"
-              className="h-10 text-sm rounded-xl border-border bg-card/60"
+              className="h-11 md:h-10 text-sm rounded-xl border-border bg-card/60"
             />
           </div>
 
@@ -181,7 +181,7 @@ export function AddVehicleSheet({
                     className="flex h-14 flex-col items-center justify-center gap-1 p-1 rounded-xl cursor-pointer"
                   >
                     <SelectedIcon className="size-4" />
-                    <span className="text-[11px]">{t.label}</span>
+                    <span className="text-xs">{t.label}</span>
                   </Button>
                 )
               })}
@@ -200,7 +200,7 @@ export function AddVehicleSheet({
                 value={brand}
                 onChange={(e) => setBrand(e.target.value)}
                 placeholder="Ej. Honda, Fiat"
-                className="h-10 text-sm rounded-xl border-border bg-card/60"
+                className="h-11 md:h-10 text-sm rounded-xl border-border bg-card/60"
               />
             </div>
 
@@ -215,7 +215,7 @@ export function AddVehicleSheet({
                 value={model}
                 onChange={(e) => setModel(e.target.value)}
                 placeholder="Ej. GLH 150, Cronos"
-                className="h-10 text-sm rounded-xl border-border bg-card/60"
+                className="h-11 md:h-10 text-sm rounded-xl border-border bg-card/60"
               />
             </div>
           </div>
@@ -232,7 +232,7 @@ export function AddVehicleSheet({
                 value={year}
                 onChange={(e) => setYear(e.target.value)}
                 placeholder="Ej. 2023"
-                className="h-10 text-sm rounded-xl border-border bg-card/60"
+                className="h-11 md:h-10 text-sm rounded-xl border-border bg-card/60"
               />
             </div>
 
@@ -247,7 +247,7 @@ export function AddVehicleSheet({
                 value={plate}
                 onChange={(e) => setPlate(e.target.value)}
                 placeholder="Ej. A123BCD"
-                className="h-10 text-sm uppercase rounded-xl border-border bg-card/60"
+                className="h-11 md:h-10 text-sm uppercase rounded-xl border-border bg-card/60"
               />
             </div>
           </div>
@@ -265,7 +265,7 @@ export function AddVehicleSheet({
                 value={odometer}
                 onChange={(e) => setOdometer(e.target.value)}
                 placeholder="Ej. 1200"
-                className="h-10 text-sm rounded-xl border-border bg-card/60"
+                className="h-11 md:h-10 text-sm rounded-xl border-border bg-card/60"
               />
             </div>
 
@@ -281,7 +281,7 @@ export function AddVehicleSheet({
                 value={fuelCapacity}
                 onChange={(e) => setFuelCapacity(e.target.value)}
                 placeholder="Ej. 12"
-                className="h-10 text-sm rounded-xl border-border bg-card/60"
+                className="h-11 md:h-10 text-sm rounded-xl border-border bg-card/60"
               />
             </div>
           </div>

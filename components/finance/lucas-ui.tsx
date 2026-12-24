@@ -35,8 +35,8 @@ export function BlockHeader({ title, href, linkLabel }: { title: string; href?: 
     <div className="mb-2 flex items-baseline justify-between gap-3">
       <h2 className="text-base font-extrabold tracking-tight">{title}</h2>
       {href && (
-        <Link href={href} className="font-mono text-[11px] font-semibold underline-offset-2 hover:underline">
-          {linkLabel ?? "ver todo"} →
+        <Link href={href} className="touch inline-block shrink-0 text-xs font-semibold underline-offset-2 first-letter:uppercase hover:underline">
+          {linkLabel ?? "Ver todo"} →
         </Link>
       )}
     </div>
@@ -48,9 +48,10 @@ export function BlockHeader({ title, href, linkLabel }: { title: string; href?: 
  * Sobre los acentos de marca (lima, coral, cielo, uva) el ícono va en tinta en
  * los dos temas; sobre `bg-muted` hay que pasar también `text-foreground`.
  */
-export function IconTile({ Icon, className }: { Icon: LucideIcon; className?: string }) {
+export function IconTile({ Icon, className, color }: { Icon: LucideIcon; className?: string; color?: string }) {
   return (
     <span
+      style={color ? { background: color } : undefined}
       className={cn(
         "flex size-9 shrink-0 items-center justify-center rounded-[10px] border-2 border-border text-ink",
         className
@@ -65,7 +66,7 @@ export function Pill({ tone, children }: { tone: "coral" | "lime" | "plain"; chi
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-full border-[1.5px] border-border px-2 py-0.5 font-mono text-[10px] font-semibold whitespace-nowrap",
+        "inline-flex items-center rounded-full border-[1.5px] border-border px-2 py-0.5 text-xs font-semibold whitespace-nowrap",
         tone === "coral" && "bg-coral text-ink",
         tone === "lime" && "bg-lime text-ink",
         tone === "plain" && "bg-card"
@@ -134,7 +135,7 @@ export function AgendaRow({ item }: { item: AgendaItem }) {
       {item.kind === "due" ? (
         <span className="shrink-0 font-mono text-xs font-semibold">{mask(formatShort(item.amount, item.currency))}</span>
       ) : (
-        <Link href={vehicleServiceHref(item.vehicleId)} className="shrink-0 rounded-lg px-2 py-3 text-xs font-semibold underline" aria-label={`Registrar service de ${item.vehicleName}`}>Registrar service</Link>
+        <Link href={vehicleServiceHref(item.vehicleId)} className="touch shrink-0 rounded-lg px-2 py-3 text-xs font-semibold underline" aria-label={`Registrar service de ${item.vehicleName}`}>Registrar service</Link>
       )}
     </li>
   )

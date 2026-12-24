@@ -18,10 +18,23 @@ modo claro **Perla** y modo oscuro **Tinta suave**.
 | Ingreso / éxito | `#21643B` | `#A5D4AE` |
 | Error | `#B03221` | `#FFB29D` |
 
-Los bordes usan `border-border`, no `border-foreground`. Los inputs tienen
-un contorno más visible y el foco usa `ring`. Las grandes tarjetas resumen
-usan superficies neutras; el lima señala acciones y selección. Los acentos
-claros llevan texto en tinta en ambos temas.
+## Reglas
+
+- **Lima** es acción y nada más. Lo elegido (pestaña, filtro, moneda) va en
+  tinta: `bg-foreground text-background`.
+- **Coral** es urgencia. Un gasto común no lo usa.
+- **`border-line` + sombra dura** marcan la tarjeta principal, el botón de acción
+  y lo que flota. Las tarjetas secundarias usan `border-border`, sin sombra; los
+  controles, `border-input`. En oscuro la sombra es más clara que el fondo.
+- **Categorías:** el color sale de `useCategoryColor()` y el ícono de
+  `categoryIcon()`, nunca de `category.color` directo. La paleta está en
+  `lib/category-style.ts`.
+- **Letra:** 12 px como mínimo; `font-mono` sólo para números.
+- **Toque:** 44 px. La clase `touch` agranda el área sin agrandar el control; no
+  sirve dentro de un contenedor con overflow.
+
+El key visual completo está en `design/key-visual/en-mano-key-visual.pdf` y se
+regenera con `design/key-visual/generate.py`, que lee los colores del código.
 
 Los colores del navegador y del manifest siguen el fondo del tema.
 La moneda se conserva y sus PNG se regeneraron desde `public/icon.svg`.

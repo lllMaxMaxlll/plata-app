@@ -187,7 +187,7 @@ function CardsSection() {
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <p className="truncate font-bold">{card.name}</p>
-                  <p className="font-mono text-[11px] text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     {card.last_seen_at ? `Último pago: ${relativeDate(card.last_seen_at)}` : "Agregada a mano, sin pagos todavía"}
                   </p>
                 </div>
@@ -294,7 +294,7 @@ function SetupSection() {
 // ---------------------------------------------------------------------------
 
 const TONES = {
-  ok: "border-transparent bg-lime text-ink",
+  ok: "border-transparent bg-success/15 text-success",
   warn: "border-transparent bg-amber-200 text-amber-950 dark:bg-amber-400/25 dark:text-amber-100",
   error: "border-transparent bg-destructive/15 text-destructive",
   muted: "border-border bg-muted text-muted-foreground",
@@ -303,7 +303,7 @@ const TONES = {
 function StatusBadge({ status }: { status: EventRow["status"] }) {
   const { label, tone } = WALLET_STATUS_LABELS[status]
   return (
-    <span className={cn("inline-flex shrink-0 rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold uppercase", TONES[tone])}>
+    <span className={cn("inline-flex shrink-0 rounded-full border px-2 py-0.5 text-xs font-bold uppercase", TONES[tone])}>
       {label}
     </span>
   )
@@ -385,7 +385,7 @@ function EventsSection() {
                 <li key={event.id} className="space-y-1 rounded-xl border-2 border-border p-3 text-sm">
                   <div className="flex items-center justify-between gap-2">
                     <StatusBadge status={event.status} />
-                    <span className="font-mono text-[11px] text-muted-foreground">{dateTime(event.received_at)}</span>
+                    <span className="font-mono text-xs text-muted-foreground">{dateTime(event.received_at)}</span>
                   </div>
                   <p className="flex justify-between gap-2">
                     <span className="truncate font-bold">{event.merchant || "Sin comercio"}</span>
@@ -431,7 +431,7 @@ function EventsSection() {
                 })}
               </TableBody>
             </Table>
-            <p className="mt-2 text-[11px] text-muted-foreground">Pasá el mouse por una fila para ver la respuesta completa.</p>
+            <p className="mt-2 text-xs text-muted-foreground">Pasá el mouse por una fila para ver la respuesta completa.</p>
           </div>
 
           <Pagination page={page} pageCount={pageCount} onPageChange={setPage} />

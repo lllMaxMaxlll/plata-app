@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo, useRef, useId } from "react"
 import { useFinance } from "./finance-provider"
 import { PageHeader } from "./page-header"
 import { useUI } from "./ui-context"
-import { formatShort, type StockTransaction } from "@/lib/finance-data"
+import { formatShares, formatShort, type StockTransaction } from "@/lib/finance-data"
 import {
   TrendingUp,
   TrendingDown,
@@ -48,7 +48,7 @@ import { cn } from "@/lib/utils"
 type HistoryFilter = "all" | "buy" | "sell"
 
 /** Tramos del reparto de la cartera, en orden; el último es "Otras". */
-const ALLOCATION_COLORS = ["bg-sky", "bg-grape", "bg-coral", "bg-paper", "bg-muted"]
+const ALLOCATION_COLORS = ["bg-sky", "bg-grape", "bg-honey", "bg-mint", "bg-muted"]
 
 /** Agrupa por mes leyendo el prefijo del texto: construir un Date con una fecha
  *  sin hora la interpreta como UTC y en nuestro huso cae en el mes anterior. */
@@ -278,7 +278,7 @@ export function StocksView() {
       />
 
       {/* Valor del portafolio y cómo se reparte */}
-      <section className="rounded-3xl border-2 border-border bg-card p-4 text-card-foreground shadow-md sm:p-5">
+      <section className="rounded-3xl border-2 border-line bg-card p-4 text-card-foreground shadow-md sm:p-5">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <p className="text-sm font-bold">Tu cartera vale</p>
@@ -304,7 +304,7 @@ export function StocksView() {
                 />
               ))}
             </div>
-            <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 font-mono text-[11px] font-semibold">
+            <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 font-mono text-xs font-semibold">
               {allocation.map((slice) => (
                 <li key={slice.symbol} className="flex items-center gap-1.5">
                   <span className={cn("size-2.5 rounded-[3px] border-[1.5px] border-border", slice.color)} />
@@ -328,7 +328,7 @@ export function StocksView() {
           >
             {mask(formatShort(realized.sales + realized.dividends, "USD"))}
           </p>
-          <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 font-mono text-[11px] text-muted-foreground">
+          <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 font-mono text-xs text-muted-foreground">
             {realized.bySymbol.map(({ symbol, result }) => (
               <span key={symbol}>
                 {symbol} {mask(formatShort(result, "USD"))}
@@ -397,8 +397,8 @@ export function StocksView() {
                       <span className="text-lg leading-none font-extrabold tracking-tight">{h.symbol}</span>
                       <span
                         className={cn(
-                          "rounded-full border-[1.5px] border-border px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ink",
-                          up ? "bg-lime" : "bg-coral"
+                          "rounded-full border-[1.5px] border-border px-1.5 py-0.5 font-mono text-xs font-semibold",
+                          up ? "bg-success/15 text-success" : "bg-destructive/10 text-destructive"
                         )}
                       >
                         {up ? "▲" : "▼"} {Math.abs(h.profitLossPercent)}%
@@ -409,7 +409,7 @@ export function StocksView() {
                     <p className="mt-3 truncate text-xl font-extrabold tracking-tight">
                       {mask(formatShort(h.currentValue, "USD"))}
                     </p>
-                    <p className={cn("font-mono text-[11px] font-semibold", up ? "text-success" : "text-destructive")}>
+                    <p className={cn("font-mono text-xs font-semibold", up ? "text-success" : "text-destructive")}>
                       {up ? "+" : ""}
                       {mask(formatShort(h.profitLoss, "USD"))}
                     </p>
@@ -417,22 +417,23 @@ export function StocksView() {
                     <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted" title={`${Math.round(share * 100)}% de la cartera`}>
                       <div className="h-full rounded-full bg-foreground" style={{ width: `${share * 100}%` }} />
                     </div>
-                    <p className="mt-1 truncate font-mono text-[10px] text-muted-foreground">
-                      {h.shares} {h.shares === 1 ? "acc" : "accs"} · prom {formatShort(h.avgBuyPrice, "USD")}
+                    <p className="mt-1 text-xs text-muted-foreground" title="Cantidad y precio promedio de compra">
+                      {formatShares(h.shares)}
+                      <br />a {formatShort(h.avgBuyPrice, "USD")} prom.
                     </p>
 
                     <div className="mt-3 grid grid-cols-2 gap-1.5">
-                      <Button variant="outline" size="sm" onClick={() => handleOpenTrade(h.symbol, "sell")} className="h-8 px-0 text-xs">
+                      <Button variant="outline" size="sm" onClick={() => handleOpenTrade(h.symbol, "sell")} className="h-11 px-0 text-xs md:h-8">
                         Vender
                       </Button>
-                      <Button size="sm" onClick={() => handleOpenTrade(h.symbol, "buy")} disabled={!hasUSDAccount} className="h-8 px-0 text-xs">
+                      <Button variant="outline" size="sm" onClick={() => handleOpenTrade(h.symbol, "buy")} disabled={!hasUSDAccount} className="h-11 px-0 text-xs md:h-8">
                         Comprar
                       </Button>
                     </div>
                     <button
                       type="button"
                       onClick={() => setSplitSymbol(h.symbol)}
-                      className="mt-2 cursor-pointer text-left font-mono text-[10px] text-muted-foreground underline underline-offset-2"
+                      className="touch mt-5 mb-1 cursor-pointer text-left text-xs text-muted-foreground underline underline-offset-2"
                     >
                       registrar división
                     </button>
@@ -477,7 +478,7 @@ export function StocksView() {
                 onChange={(e) => setSearchSymbol(e.target.value)}
                 onKeyDown={handleSearchKeyDown}
                 onFocus={() => recommendations.length > 0 && setListOpen(true)}
-                className="h-10 pl-9 pr-24 text-xs font-medium"
+                className="h-11 md:h-10 pl-9 pr-24 text-xs font-medium"
               />
               <div className="absolute right-1.5 flex items-center gap-1">
                 {isSearching && <Loader2 className="size-3.5 animate-spin text-muted-foreground" />}
@@ -513,7 +514,7 @@ export function StocksView() {
                 id={listboxId}
                 role="listbox"
                 aria-label="Sugerencias de símbolos"
-                className="absolute left-0 right-0 top-full z-50 mt-1 max-h-56 overflow-y-auto rounded-xl border border-border bg-popover p-1 shadow-lg animate-in fade-in duration-150"
+                className="absolute left-0 right-0 top-full z-50 mt-1 max-h-56 overflow-y-auto rounded-xl border-2 border-line bg-popover p-1 shadow-sm animate-in fade-in duration-150"
               >
                 {recommendations.map((item, index) => {
                   const alreadyWatched = watchedSymbols.has(item.symbol.toUpperCase())
@@ -532,7 +533,7 @@ export function StocksView() {
                         }`}
                       >
                         <span className="font-bold text-foreground shrink-0">{item.symbol}</span>
-                        <span className="truncate text-[11px] text-muted-foreground">
+                        <span className="truncate text-xs text-muted-foreground">
                           {alreadyWatched ? "Ya en seguimiento" : item.name}
                         </span>
                       </button>
@@ -581,7 +582,7 @@ export function StocksView() {
                     {hasPrice ? (
                       <div className="mt-3 flex flex-wrap items-baseline justify-between gap-1">
                         <span className="text-xl font-extrabold tracking-tight">{formatShort(currentPrice, "USD")}</span>
-                        <span className={cn("font-mono text-[11px] font-semibold", isPositive ? "text-success" : "text-destructive")}>
+                        <span className={cn("font-mono text-xs font-semibold", isPositive ? "text-success" : "text-destructive")}>
                           {isPositive ? "▲" : "▼"} {Math.abs(dailyChange).toFixed(2)}% hoy
                         </span>
                       </div>
@@ -591,17 +592,17 @@ export function StocksView() {
                         <span className="sr-only">Cargando cotización</span>
                       </div>
                     )}
-                    <p className="mt-1 font-mono text-[10px] text-muted-foreground">
+                    <p className="mt-1 text-xs text-muted-foreground">
                       {ownedShares > 0 ? `${ownedShares} en cartera` : "sin posición"}
                     </p>
 
                     <div className={cn("mt-3 grid gap-1.5", ownedShares > 0 ? "grid-cols-2" : "grid-cols-1")}>
                       {ownedShares > 0 && (
-                        <Button variant="outline" size="sm" onClick={() => handleOpenTrade(w.symbol, "sell")} className="h-8 px-0 text-xs">
+                        <Button variant="outline" size="sm" onClick={() => handleOpenTrade(w.symbol, "sell")} className="h-11 px-0 text-xs md:h-8">
                           Vender
                         </Button>
                       )}
-                      <Button size="sm" onClick={() => handleOpenTrade(w.symbol, "buy")} disabled={!hasUSDAccount} className="h-8 px-0 text-xs">
+                      <Button size="sm" onClick={() => handleOpenTrade(w.symbol, "buy")} disabled={!hasUSDAccount} className="h-11 px-0 text-xs md:h-8">
                         Comprar
                       </Button>
                     </div>
@@ -629,7 +630,7 @@ export function StocksView() {
           ) : (
             <>
               {/* Filtros */}
-              <Card className="p-4 shadow-sm space-y-3">
+              <Card className="p-4 space-y-3">
                 <div className="relative flex items-center w-full">
                   <Search className="absolute left-3 size-4 text-muted-foreground pointer-events-none" />
                   <Input
@@ -666,14 +667,14 @@ export function StocksView() {
                     const styles =
                       tone === "primary"
                         ? active
-                          ? "bg-primary text-primary-foreground shadow-xs"
+                          ? "bg-foreground text-background"
                           : "bg-muted/40 text-muted-foreground hover:bg-muted hover:text-foreground border border-border/40"
                         : tone === "emerald"
                         ? active
-                          ? "bg-success text-white shadow-xs"
+                          ? "bg-success text-success-foreground"
                           : "bg-success/10 text-success dark:text-success hover:bg-success/20 border border-success/20"
                         : active
-                        ? "bg-destructive text-white shadow-xs"
+                        ? "bg-destructive text-background"
                         : "bg-destructive/10 text-destructive dark:text-destructive hover:bg-destructive/20 border border-destructive/20"
                     return (
                       <button
@@ -681,7 +682,7 @@ export function StocksView() {
                         type="button"
                         aria-pressed={active}
                         onClick={() => setHistoryType(key)}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${styles}`}
+                        className={`px-3 min-h-11 md:min-h-8 rounded-lg text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${styles}`}
                       >
                         {label}
                       </button>
@@ -692,7 +693,7 @@ export function StocksView() {
                 {/* Totales de lo que se está viendo */}
                 <div className="grid grid-cols-3 gap-2 border-t border-border/40 pt-3">
                   <div>
-                    <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                    <p className="text-xs uppercase tracking-wide text-muted-foreground">
                       Invertido
                     </p>
                     <p className="text-sm font-bold tabular-nums text-destructive">
@@ -700,7 +701,7 @@ export function StocksView() {
                     </p>
                   </div>
                   <div>
-                    <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                    <p className="text-xs uppercase tracking-wide text-muted-foreground">
                       Recuperado
                     </p>
                     <p className="text-sm font-bold tabular-nums text-success">
@@ -708,7 +709,7 @@ export function StocksView() {
                     </p>
                   </div>
                   <div>
-                    <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                    <p className="text-xs uppercase tracking-wide text-muted-foreground">
                       Operaciones
                     </p>
                     <p className="text-sm font-bold tabular-nums">{historyTotals.count}</p>
@@ -763,7 +764,7 @@ export function StocksView() {
                             const total = tx.shares * tx.price
                             return (
                               <li key={tx.id}>
-                                <Card className="flex items-center gap-3 p-3.5 shadow-sm">
+                                <Card className="flex items-center gap-3 p-3.5">
                                   <span
                                     aria-hidden
                                     className={`flex size-9 shrink-0 items-center justify-center rounded-xl border ${
@@ -782,12 +783,12 @@ export function StocksView() {
                                   <div className="min-w-0 flex-1">
                                     <div className="flex items-center gap-1.5">
                                       <span className="text-sm font-bold">{tx.symbol}</span>
-                                      <span className="text-[11px] font-semibold uppercase text-muted-foreground">
+                                      <span className="text-xs font-semibold uppercase text-muted-foreground">
                                         {isBuy ? "Compra" : "Venta"}
                                       </span>
                                     </div>
-                                    <p className="mt-0.5 text-[11px] text-muted-foreground truncate">
-                                      {tx.shares} {tx.shares === 1 ? "acción" : "acc"} ·{" "}
+                                    <p className="mt-0.5 text-xs text-muted-foreground truncate">
+                                      {formatShares(tx.shares)} ·{" "}
                                       {formatShort(tx.price, "USD")} c/u · {relativeDate(tx.date)}
                                     </p>
                                   </div>
@@ -812,7 +813,7 @@ export function StocksView() {
               )}
 
               {historyIsFiltered && filteredTrades.length > 0 && (
-                <p className="text-center text-[11px] text-muted-foreground">
+                <p className="text-center text-xs text-muted-foreground">
                   Mostrando {filteredTrades.length} de {stockTransactions.length} operaciones.
                 </p>
               )}

@@ -129,10 +129,10 @@ export function SecuritySheet({ open, onClose }: { open: boolean; onClose: () =>
 
   return (
     <ResponsiveDialog open={open} onOpenChange={(isOpen) => !isOpen && !submitting && onClose()}>
-      <ResponsiveDialogContent className="w-full sm:max-w-xl max-w-[calc(100vw-2rem)] h-auto max-h-[90vh] rounded-xl bg-card border border-border p-6 shadow-2xl overflow-y-auto overflow-x-hidden transition-all duration-200">
+      <ResponsiveDialogContent className="w-full sm:max-w-xl max-w-[calc(100vw-2rem)] h-auto max-h-[90vh] rounded-xl bg-card border-2 border-line p-6 shadow-md overflow-y-auto overflow-x-hidden transition-all duration-200">
         <ResponsiveDialogHeader className="text-left pb-1">
           <div className="flex items-center gap-2.5">
-            <span className="flex size-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
+            <span className="flex size-9 items-center justify-center rounded-xl bg-muted text-foreground">
               <ShieldAlert className="size-5" />
             </span>
             <div>
@@ -150,17 +150,17 @@ export function SecuritySheet({ open, onClose }: { open: boolean; onClose: () =>
           {/* User Profile Summary Header */}
           <Card className="p-3.5 border-border/60 bg-card/60 rounded-2xl min-w-0">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary shrink-0">
+              <div className="flex size-10 items-center justify-center rounded-xl bg-muted text-foreground shrink-0">
                 <Mail className="size-5" />
               </div>
               <div className="min-w-0 flex-1">
-                <Label className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                <Label className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
                   Correo Electrónico
                 </Label>
                 <p className="truncate text-sm font-semibold text-foreground">{user.email}</p>
               </div>
               {isGoogleUser && (
-                <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-primary/10 border border-primary/20 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
+                <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-muted border border-border px-2.5 py-0.5 text-xs font-semibold text-foreground">
                   Google
                 </span>
               )}
@@ -178,7 +178,7 @@ export function SecuritySheet({ open, onClose }: { open: boolean; onClose: () =>
                   type="button"
                   disabled={reloading || sendingVerification}
                   onClick={handleReloadUser}
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline cursor-pointer disabled:opacity-50"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-foreground hover:underline cursor-pointer disabled:opacity-50"
                 >
                   <RefreshCw className={`size-3 ${reloading ? "animate-spin" : ""}`} />
                   Comprobar estado
@@ -251,7 +251,7 @@ export function SecuritySheet({ open, onClose }: { open: boolean; onClose: () =>
                       value={currentPassword}
                       onChange={(e) => setCurrentPassword(e.target.value)}
                       placeholder="••••••••"
-                      className="h-10 text-sm pr-10 rounded-xl border-border bg-card/60"
+                      className="h-11 md:h-10 text-sm pr-10 rounded-xl border-border bg-card/60"
                     />
                     <button
                       type="button"
@@ -274,7 +274,7 @@ export function SecuritySheet({ open, onClose }: { open: boolean; onClose: () =>
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
                       placeholder="••••••••"
-                      className="h-10 text-sm pr-10 rounded-xl border-border bg-card/60"
+                      className="h-11 md:h-10 text-sm pr-10 rounded-xl border-border bg-card/60"
                     />
                     <button
                       type="button"
@@ -297,7 +297,7 @@ export function SecuritySheet({ open, onClose }: { open: boolean; onClose: () =>
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder="••••••••"
-                      className="h-10 text-sm pr-10 rounded-xl border-border bg-card/60"
+                      className="h-11 md:h-10 text-sm pr-10 rounded-xl border-border bg-card/60"
                     />
                     <button
                       type="button"

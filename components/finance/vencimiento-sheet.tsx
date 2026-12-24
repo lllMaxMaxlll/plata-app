@@ -168,7 +168,7 @@ export function VencimientoSheet({ open, onClose, item }: VencimientoSheetProps)
 
   return (
     <ResponsiveDialog open={open} onOpenChange={(isOpen) => !isOpen && !submitting && onClose()}>
-      <ResponsiveDialogContent className="w-full sm:max-w-xl max-w-[calc(100%-2rem)] h-auto rounded-xl bg-card border border-border p-6 shadow-2xl overflow-y-auto max-h-[90vh] transition-all duration-200">
+      <ResponsiveDialogContent className="w-full sm:max-w-xl max-w-[calc(100%-2rem)] h-auto rounded-xl bg-card border-2 border-line p-6 shadow-md overflow-y-auto max-h-[90vh] transition-all duration-200">
         <ResponsiveDialogHeader className="text-left pb-2">
           <ResponsiveDialogTitle className="text-lg font-semibold tracking-tight text-foreground">
             {item ? "Editar vencimiento" : "Nuevo vencimiento o servicio"}
@@ -338,7 +338,7 @@ export function VencimientoSheet({ open, onClose, item }: VencimientoSheetProps)
           <div className="flex items-center justify-between rounded-2xl border border-border/60 bg-muted/20 p-3.5 mt-2">
             <div className="space-y-0.5">
               <p className="text-xs font-semibold text-foreground">Auto-Renovar Fecha al Pagar</p>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Al marcar como pagado, avanza la fecha automáticamente al siguiente periodo.
               </p>
             </div>

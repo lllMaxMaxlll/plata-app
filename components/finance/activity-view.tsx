@@ -217,7 +217,7 @@ export function ActivityView({
               placeholder="Buscá o preguntá: cuánto en nafta…"
               enterKeyHint="search"
               aria-label="Buscar movimientos"
-              className="h-12 w-full rounded-2xl border-2 border-border bg-card pr-10 pl-10 text-sm font-semibold shadow-sm outline-none placeholder:font-normal placeholder:text-muted-foreground focus-visible:ring-3 focus-visible:ring-ring"
+              className="h-12 w-full rounded-2xl border-2 border-input bg-card pr-10 pl-10 text-base font-semibold outline-none placeholder:font-normal placeholder:text-muted-foreground focus-visible:ring-3 focus-visible:ring-ring"
             />
             {search.trim() !== "" && (
               <button
@@ -292,7 +292,7 @@ export function ActivityView({
 
           {/* Con una pregunta contestada, el total es el de la respuesta. */}
           {!result && (
-          <section className="rounded-2xl border-2 border-border bg-card p-4 text-card-foreground shadow-sm">
+          <section className="rounded-2xl border-2 border-line bg-card p-4 text-card-foreground shadow-md">
             <div className="flex items-center justify-between gap-2">
               <p className="text-sm font-bold">
                 {filtered.length} {filtered.length === 1 ? "movimiento" : "movimientos"}
@@ -301,7 +301,7 @@ export function ActivityView({
                 <button
                   type="button"
                   onClick={handleResetFilters}
-                  className="cursor-pointer font-mono text-[11px] font-semibold underline underline-offset-2"
+                  className="touch cursor-pointer text-xs font-semibold underline underline-offset-2"
                 >
                   limpiar filtros
                 </button>
@@ -312,15 +312,15 @@ export function ActivityView({
               .map((c) => (
                 <div key={c} className="mt-3 grid grid-cols-3 gap-2 border-t-2 border-border pt-3">
                   <div>
-                    <p className="font-mono text-[10px] font-semibold uppercase">Entró</p>
+                    <p className="text-xs font-semibold uppercase">Entró</p>
                     <p className="truncate text-sm font-extrabold">{mask(formatShort(totals[c].in, c))}</p>
                   </div>
                   <div>
-                    <p className="font-mono text-[10px] font-semibold uppercase">Salió</p>
+                    <p className="text-xs font-semibold uppercase">Salió</p>
                     <p className="truncate text-sm font-extrabold">{mask(formatShort(totals[c].out, c))}</p>
                   </div>
                   <div>
-                    <p className="font-mono text-[10px] font-semibold uppercase">Neto</p>
+                    <p className="text-xs font-semibold uppercase">Neto</p>
                     <p className="truncate text-sm font-extrabold">{mask(formatShort(totals[c].in - totals[c].out, c))}</p>
                   </div>
                 </div>
@@ -341,11 +341,11 @@ export function ActivityView({
             days.map((group) => (
               <section key={group.key}>
                 <div className="mb-1.5 flex items-baseline justify-between gap-3 px-1">
-                  <h2 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                     {dayLabel(group.date)}
                   </h2>
                   {group.net !== 0 && (
-                    <span className={cn("font-mono text-[11px] font-semibold", group.net > 0 ? "text-success" : "text-muted-foreground")}>
+                    <span className={cn("font-mono text-xs font-semibold", group.net > 0 ? "text-success" : "text-muted-foreground")}>
                       {mask(`${group.net > 0 ? "+" : "−"}${formatShort(Math.abs(group.net), "ARS")}`)}
                     </span>
                   )}

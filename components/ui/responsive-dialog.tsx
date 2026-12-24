@@ -77,7 +77,7 @@ function ResponsiveDialogContent({
         <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-1 pb-[max(env(safe-area-inset-bottom),1rem)]">
           {/* Además del swipe y el backdrop, un cierre explícito y alcanzable. */}
           <DrawerClose
-            render={<Button variant="ghost" size="icon" className="absolute top-1 right-2 size-10" />}
+            render={<Button variant="ghost" size="icon" className="absolute top-1 right-2 size-11" />}
           >
             <XIcon />
             <span className="sr-only">Cerrar</span>

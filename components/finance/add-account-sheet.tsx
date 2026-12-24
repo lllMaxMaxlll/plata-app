@@ -138,10 +138,10 @@ export function AddAccountSheet({
 
   return (
     <ResponsiveDialog open={open} onOpenChange={(isOpen) => !isOpen && !submitting && onClose()}>
-      <ResponsiveDialogContent className="w-full sm:max-w-xl max-w-[calc(100vw-2rem)] h-auto max-h-[90vh] rounded-xl bg-card border border-border p-6 shadow-2xl overflow-y-auto overflow-x-hidden transition-all duration-200">
+      <ResponsiveDialogContent className="w-full sm:max-w-xl max-w-[calc(100vw-2rem)] h-auto max-h-[90vh] rounded-xl bg-card border-2 border-line p-6 shadow-md overflow-y-auto overflow-x-hidden transition-all duration-200">
         <ResponsiveDialogHeader className="text-left pb-1">
           <div className="flex items-center gap-2.5">
-            <span className="flex size-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
+            <span className="flex size-9 items-center justify-center rounded-xl bg-muted text-foreground">
               <Wallet className="size-5" />
             </span>
             <div>
@@ -170,7 +170,7 @@ export function AddAccountSheet({
               onChange={(e) => setName(e.target.value)}
               placeholder="Ej. Banco Galicia, Mercado Pago, Efectivo"
               required
-              className="h-10 text-sm rounded-xl border-border bg-card/60"
+              className="h-11 md:h-10 text-sm rounded-xl border-border bg-card/60"
             />
 
             {/* Presets rápidos */}
@@ -181,8 +181,8 @@ export function AddAccountSheet({
                     key={p}
                     type="button"
                     onClick={() => !submitting && setName(p)}
-                    className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-colors cursor-pointer border ${name === p
-                      ? "bg-primary text-primary-foreground border-primary"
+                    className={`shrink-0 min-h-11 md:min-h-8 rounded-full px-3 py-1 text-xs font-medium transition-colors cursor-pointer border ${name === p
+                      ? "bg-foreground text-background border-foreground"
                       : "bg-muted/40 text-muted-foreground hover:bg-muted border-border/50"
                       }`}
                   >
@@ -237,7 +237,7 @@ export function AddAccountSheet({
                     disabled={submitting}
                     onClick={() => setKind(k.value)}
                     className={`flex min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl p-2.5 transition-all cursor-pointer border ${active
-                      ? "bg-primary/15 border-primary text-primary font-bold shadow-sm"
+                      ? "bg-foreground border-foreground text-background font-bold"
                       : "bg-card/40 border-border/60 text-muted-foreground hover:bg-card/80 hover:text-foreground"
                       }`}
                   >

@@ -1,13 +1,14 @@
 "use client"
 
 import type { ReactNode } from "react"
-import { ArrowDownLeft, ArrowUpRight, ArrowLeftRight } from "lucide-react"
+import { ArrowDownLeft, ArrowLeftRight } from "lucide-react"
 import { accountLabel, formatShort, type Transaction, transactionCurrency } from "@/lib/finance-data"
 import { useFinance } from "./finance-provider"
 import { useUI } from "./ui-context"
 import { cn, clickableRowProps, focusRing } from "@/lib/utils"
 import { relativeDate } from "@/lib/relative-date"
 import { IconTile } from "./lucas-ui"
+import { categoryIcon, useCategoryColor } from "./use-category-style"
 
 function TransactionRow({
   tx,
@@ -20,14 +21,15 @@ function TransactionRow({
 }) {
   const { getAccount, vehicles } = useFinance()
   const { mask } = useUI()
+  const colorOf = useCategoryColor()
   const account = getAccount(tx.accountId)
   const toAccount = tx.toAccountId ? getAccount(tx.toAccountId) : undefined
   const vehicle = tx.vehicleId ? vehicles?.find((v) => v.id === tx.vehicleId) : undefined
 
   const config = {
-    income: { Icon: ArrowDownLeft, tile: "bg-lime", sign: "+", amountClass: "text-success" },
-    expense: { Icon: ArrowUpRight, tile: "bg-coral", sign: "−", amountClass: "text-foreground" },
-    transfer: { Icon: ArrowLeftRight, tile: "bg-sky", sign: "", amountClass: "text-muted-foreground" },
+    income: { Icon: ArrowDownLeft, tile: "bg-success/15 text-success", color: undefined, sign: "+", amountClass: "text-success" },
+    expense: { Icon: categoryIcon(tx.category), tile: "", color: colorOf(tx.category), sign: "−", amountClass: "text-foreground" },
+    transfer: { Icon: ArrowLeftRight, tile: "bg-muted text-foreground", color: undefined, sign: "", amountClass: "text-muted-foreground" },
   }[tx.type]
 
   const subtitle =
@@ -44,13 +46,13 @@ function TransactionRow({
         `Editar movimiento ${tx.note || tx.category}`
       )}
       className={cn(
-        "-mx-1.5 flex cursor-pointer items-center gap-3 rounded-lg px-1.5 py-2.5 transition-colors hover:bg-lime/20",
+        "-mx-1.5 flex cursor-pointer items-center gap-3 rounded-lg px-1.5 py-2.5 transition-colors hover:bg-muted",
         focusRing
       )}
     >
-      <IconTile Icon={config.Icon} className={config.tile} />
+      <IconTile Icon={config.Icon} className={config.tile} color={config.color} />
       <div className="min-w-0 flex-1">
-        <p className="flex items-center gap-1.5 truncate text-sm font-semibold">
+        <p className="truncate text-sm font-semibold">
           {tx.note || tx.category}
         </p>
         <p className="truncate text-xs text-muted-foreground">{subtitle}</p>
@@ -59,7 +61,7 @@ function TransactionRow({
         <p className={cn("font-mono text-sm font-semibold", config.amountClass)}>
           {mask(`${config.sign}${formatShort(tx.amount, transactionCurrency(tx, account) ?? "ARS")}`)}
         </p>
-        {showDate && <p className="font-mono text-[11px] text-muted-foreground">{relativeDate(tx.date)}</p>}
+        {showDate && <p className="text-xs text-muted-foreground">{relativeDate(tx.date)}</p>}
       </div>
     </li>
   )

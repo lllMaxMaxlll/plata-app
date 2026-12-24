@@ -303,7 +303,7 @@ export function TransactionSheet({
   return (
     <>
       <ResponsiveDialog open={open} onOpenChange={(isOpen) => !isOpen && !submitting && onClose()}>
-        <ResponsiveDialogContent className="w-full max-w-[calc(100vw-2rem)] sm:max-w-lg rounded-xl bg-card border border-border p-6 shadow-2xl overflow-y-auto max-h-[90vh]">
+        <ResponsiveDialogContent className="w-full max-w-[calc(100vw-2rem)] sm:max-w-lg rounded-xl bg-card border-2 border-line p-6 shadow-md overflow-y-auto max-h-[90vh]">
           <ResponsiveDialogHeader className="text-left pb-1">
             <ResponsiveDialogTitle className="text-lg font-semibold tracking-tight text-foreground">
               {transaction ? "Editar movimiento" : "Nuevo movimiento"}
@@ -396,7 +396,7 @@ export function TransactionSheet({
                   value={formatDecimalInput(rate)}
                   onChange={(e) => setRate(parseDecimalInput(e.target.value))}
                   placeholder="Ej. 1050"
-                  className="h-10 text-sm"
+                  className="h-11 md:h-10 text-sm"
                 />
                 {toAmountPreview != null && (
                   <p className="mt-1.5 text-xs text-muted-foreground">
@@ -422,7 +422,7 @@ export function TransactionSheet({
                       </span>
                     )}
                     {isSuggested && (
-                      <span className="flex items-center gap-1 text-primary animate-in fade-in">
+                      <span className="flex items-center gap-1 text-foreground animate-in fade-in">
                         <Sparkles className="size-3 shrink-0" />
                         Sugerido
                       </span>
@@ -451,7 +451,7 @@ export function TransactionSheet({
                 disabled={submitting}
                 onChange={(e) => setNote(e.target.value)}
                 placeholder="Ej. Compra del super"
-                className="h-10 text-sm"
+                className="h-11 md:h-10 text-sm"
               />
             </Field>
 

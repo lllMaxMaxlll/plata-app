@@ -167,7 +167,7 @@ export function AddVehicleLogSheet({
 
   return (
     <ResponsiveDialog open={open} onOpenChange={(isOpen) => !isOpen && !submitting && onClose()}>
-      <ResponsiveDialogContent className="w-full max-w-[calc(100vw-2rem)] sm:max-w-lg rounded-xl bg-card border border-border p-6 shadow-2xl overflow-y-auto max-h-[90vh]">
+      <ResponsiveDialogContent className="w-full max-w-[calc(100vw-2rem)] sm:max-w-lg rounded-xl bg-card border-2 border-line p-6 shadow-md overflow-y-auto max-h-[90vh]">
         <ResponsiveDialogHeader className="text-left pb-1">
           <ResponsiveDialogTitle className="text-lg font-semibold tracking-tight text-foreground">
             {log ? "Editar registro" : initialType === "service" ? "Registrar service realizado" : "Nuevo registro"}
@@ -196,7 +196,7 @@ export function AddVehicleLogSheet({
                     className="flex h-12 flex-col items-center justify-center gap-1 p-1 rounded-xl cursor-pointer"
                   >
                     <t.Icon className="size-4" />
-                    <span className="text-[11px]">{t.label}</span>
+                    <span className="text-xs">{t.label}</span>
                   </Button>
                 )
               })}
@@ -233,7 +233,7 @@ export function AddVehicleLogSheet({
                 step="1"
                 value={odometer}
                 onChange={(e) => setOdometer(e.target.value)}
-                className="h-10 text-sm rounded-xl border-border bg-card/60"
+                className="h-11 md:h-10 text-sm rounded-xl border-border bg-card/60"
               />
             </div>
           </div>
@@ -253,7 +253,7 @@ export function AddVehicleLogSheet({
                     value={formatDecimalInput(liters)}
                     onChange={(e) => setLiters(parseDecimalInput(e.target.value))}
                     placeholder="Ej. 10.5"
-                    className="h-10 text-sm rounded-xl border-border bg-card/60"
+                    className="h-11 md:h-10 text-sm rounded-xl border-border bg-card/60"
                   />
                 </div>
 
@@ -281,7 +281,7 @@ export function AddVehicleLogSheet({
                     value={customGasStation}
                     onChange={(e) => setCustomGasStation(e.target.value)}
                     placeholder="Ej. Gulf, Dapsa"
-                    className="h-10 text-sm rounded-xl border-border bg-card/60"
+                    className="h-11 md:h-10 text-sm rounded-xl border-border bg-card/60"
                   />
                 </div>
               )}
@@ -306,7 +306,7 @@ export function AddVehicleLogSheet({
                     value={serviceType}
                     onChange={(e) => setServiceType(e.target.value)}
                     placeholder="Ej. Cambio de Aceite y Filtro"
-                    className="h-10 text-sm rounded-xl border-border bg-card/60"
+                    className="h-11 md:h-10 text-sm rounded-xl border-border bg-card/60"
                   />
                 </div>
 
@@ -320,7 +320,7 @@ export function AddVehicleLogSheet({
                     value={provider}
                     onChange={(e) => setProvider(e.target.value)}
                     placeholder="Ej. Taller Oficial"
-                    className="h-10 text-sm rounded-xl border-border bg-card/60"
+                    className="h-11 md:h-10 text-sm rounded-xl border-border bg-card/60"
                   />
                 </div>
               </div>
@@ -338,7 +338,7 @@ export function AddVehicleLogSheet({
                     placeholder="Mayor al kilometraje del registro"
                     min={Number(odometer) + 1}
                     step="1"
-                    className="h-10 text-sm rounded-xl border-border bg-card/60"
+                    className="h-11 md:h-10 text-sm rounded-xl border-border bg-card/60"
                   />
                 </div>
 
@@ -377,7 +377,7 @@ export function AddVehicleLogSheet({
                         ? "Ej. Cuota Seguro / Patente ARBA"
                         : "Detalle del gasto"
                 }
-                className="h-10 text-sm rounded-xl border-border bg-card/60"
+                className="h-11 md:h-10 text-sm rounded-xl border-border bg-card/60"
               />
             </div>
           )}
@@ -395,7 +395,7 @@ export function AddVehicleLogSheet({
                 value={formatDecimalInput(amount)}
                 onChange={(e) => setAmount(parseDecimalInput(e.target.value))}
                 placeholder="0.00"
-                className="h-10 text-sm font-semibold rounded-xl border-border bg-card/60"
+                className="h-11 md:h-10 text-sm font-semibold rounded-xl border-border bg-card/60"
               />
             </div>
 

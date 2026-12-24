@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useMemo } from "react"
-import { Plus, Wallet, Banknote, ArrowLeftRight, Pencil, Landmark, PiggyBank, Bitcoin, type LucideIcon } from "lucide-react"
+import { ChevronDown, Plus, Wallet, Banknote, ArrowLeftRight, Pencil, Landmark, PiggyBank, Bitcoin, type LucideIcon } from "lucide-react"
 import { formatShort, type Account, type Currency } from "@/lib/finance-data"
 import { useFinance } from "./finance-provider"
 import { PageHeader } from "./page-header"
@@ -41,9 +41,9 @@ const KIND_ICONS: Record<Account["kind"], LucideIcon> = {
 const KIND_TONES: Record<Account["kind"], string> = {
   bank: "bg-sky",
   wallet: "bg-grape",
-  cash: "bg-lime",
+  cash: "bg-mint",
   savings: "bg-muted text-foreground",
-  crypto: "bg-coral",
+  crypto: "bg-peach",
 }
 
 export function AccountsView({
@@ -86,7 +86,7 @@ export function AccountsView({
         <button
           type="button"
           onClick={onAddAccount}
-          className="mx-auto mt-10 flex w-full max-w-md cursor-pointer flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-border px-6 py-10 text-center transition-colors hover:bg-lime/25"
+          className="mx-auto mt-10 flex w-full max-w-md cursor-pointer flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-border px-6 py-10 text-center transition-colors hover:bg-muted"
         >
           <IconTile Icon={Plus} className="bg-lime" />
           <span className="text-lg font-extrabold">Agregá tu primera cuenta</span>
@@ -121,16 +121,13 @@ export function AccountsView({
         {groups.map((g) => (
           <section
             key={g.currency}
-            className={cn(
-              "rounded-3xl border-2 border-border p-4 text-ink shadow-md",
-              g.currency === "ARS" ? "bg-lime" : "bg-sky"
-            )}
+            className="min-w-0 rounded-3xl border-2 border-line bg-card p-4 shadow-md"
           >
             <p className="text-sm font-bold">{g.label}</p>
             <p className="mt-1 truncate text-2xl font-extrabold tracking-tighter sm:text-3xl">
               {mask(formatShort(totalsByCurrency[g.currency] || 0, g.currency))}
             </p>
-            <p className="mt-1 font-mono text-[11px]">
+            <p className="mt-1 text-xs">
               {accounts.filter((a) => a.currency === g.currency).length} cuentas
             </p>
           </section>
@@ -149,12 +146,12 @@ export function AccountsView({
               aria-pressed={active}
               onClick={() => setSelectedKind(kindKey)}
               className={cn(
-                "flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border-2 border-border px-3 py-1 text-xs font-semibold transition-colors",
-                active ? "bg-lime text-ink" : "bg-card hover:bg-muted"
+                "flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border-2 border-input px-3.5 py-1 md:min-h-8 text-xs font-semibold transition-colors",
+                active ? "border-foreground bg-foreground text-background" : "bg-card hover:bg-muted"
               )}
             >
               {KIND_LABELS[kindKey].label}
-              <span className="font-mono text-[10px] opacity-70">{count}</span>
+              <span className="font-mono text-xs opacity-70">{count}</span>
             </button>
           )
         })}
@@ -164,50 +161,43 @@ export function AccountsView({
         {groups.map((g) => {
           const groupAccounts = filteredAccounts.filter((a) => a.currency === g.currency)
           const totalBalance = totalsByCurrency[g.currency] || 0
+          const withBalance = groupAccounts.filter((a) => a.balance !== 0)
+          const empty = groupAccounts.filter((a) => a.balance === 0)
           if (groupAccounts.length === 0 && selectedKind !== "all") return null
 
           return (
             <section key={g.currency}>
               <h2 className="mb-2 text-base font-extrabold tracking-tight">{g.label}</h2>
-              {groupAccounts.length > 0 && (
+              {withBalance.length > 0 && (
                 <ul className="rounded-2xl border-2 border-border bg-card px-3.5 divide-y-[1.5px] divide-dashed divide-foreground/15">
-                  {groupAccounts.map((acc) => {
-                    const share = totalBalance > 0 ? acc.balance / totalBalance : 0
-                    return (
-                      <li key={acc.id}>
-                        <button
-                          type="button"
-                          onClick={() => onEditAccount(acc)}
-                          aria-label={`Editar cuenta ${acc.name}`}
-                          className="-mx-1.5 flex w-[calc(100%+0.75rem)] cursor-pointer items-center gap-3 rounded-lg px-1.5 py-3 text-left transition-colors hover:bg-lime/20"
-                        >
-                          <IconTile Icon={KIND_ICONS[acc.kind]} className={KIND_TONES[acc.kind]} />
-                          <span className="min-w-0 flex-1">
-                            <span className="flex items-baseline justify-between gap-2">
-                              <span className="truncate font-bold">{acc.name}</span>
-                              <span className="shrink-0 font-mono text-sm font-semibold">
-                                {mask(formatShort(acc.balance, acc.currency))}
-                              </span>
-                            </span>
-                            <span className="mt-0.5 flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                              <span>{KIND_NAMES[acc.kind]}</span>
-                              <span className="font-mono text-[11px]">{share > 0 ? `${Math.round(share * 100)}%` : "sin saldo"}</span>
-                            </span>
-                            <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-muted">
-                              <span className="block h-full rounded-full bg-foreground" style={{ width: `${share * 100}%` }} />
-                            </span>
-                          </span>
-                          <Pencil className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-                        </button>
-                      </li>
-                    )
-                  })}
+                  {withBalance.map((acc) => (
+                    <AccountRow key={acc.id} account={acc} total={totalBalance} onEdit={onEditAccount} />
+                  ))}
                 </ul>
+              )}
+              {empty.length > 0 && (
+                <details className="group mt-2 rounded-2xl border-2 border-border bg-card px-3.5" open={withBalance.length === 0}>
+                  <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-sm [&::-webkit-details-marker]:hidden">
+                    <span className="min-w-0 truncate">
+                      <b>Sin saldo</b>{" "}
+                      <span className="text-muted-foreground group-open:hidden">{empty.map((a) => a.name).join(", ")}</span>
+                    </span>
+                    <span className="flex shrink-0 items-center gap-1.5 font-mono text-xs font-semibold">
+                      {empty.length}
+                      <ChevronDown className="size-4 transition-transform group-open:rotate-180" aria-hidden />
+                    </span>
+                  </summary>
+                  <ul className="divide-y-[1.5px] divide-dashed divide-foreground/15 border-t-[1.5px] border-dashed border-foreground/15">
+                    {empty.map((acc) => (
+                      <AccountRow key={acc.id} account={acc} total={totalBalance} onEdit={onEditAccount} />
+                    ))}
+                  </ul>
+                </details>
               )}
               <button
                 type="button"
                 onClick={onAddAccount}
-                className="mt-2 flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-border py-2.5 text-xs font-semibold text-muted-foreground transition-colors hover:border-border hover:text-foreground"
+                className="mt-2 flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-border py-2.5 text-xs font-semibold text-muted-foreground transition-colors hover:border-border hover:text-foreground"
               >
                 <Plus className="size-3.5" />
                 Cuenta en {g.currency === "ARS" ? "pesos" : "dólares"}
@@ -217,5 +207,41 @@ export function AccountsView({
         })}
       </div>
     </div>
+  )
+}
+
+function AccountRow({ account: acc, total, onEdit }: { account: Account; total: number; onEdit: (acc: Account) => void }) {
+  const { mask } = useUI()
+  const share = total > 0 ? Math.max(0, acc.balance) / total : 0
+
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={() => onEdit(acc)}
+        aria-label={`Editar cuenta ${acc.name}`}
+        className="-mx-1.5 flex w-[calc(100%+0.75rem)] cursor-pointer items-center gap-3 rounded-lg px-1.5 py-3 text-left transition-colors hover:bg-muted"
+      >
+        <IconTile Icon={KIND_ICONS[acc.kind]} className={KIND_TONES[acc.kind]} />
+        <span className="min-w-0 flex-1">
+          <span className="flex items-baseline justify-between gap-2">
+            <span className="truncate font-bold">{acc.name}</span>
+            <span className="shrink-0 font-mono text-sm font-semibold">
+              {mask(formatShort(acc.balance, acc.currency))}
+            </span>
+          </span>
+          <span className="mt-0.5 flex items-center justify-between gap-2 text-xs text-muted-foreground">
+            <span>{KIND_NAMES[acc.kind]}</span>
+            <span className="font-mono text-xs">{acc.balance === 0 ? "sin saldo" : share > 0 ? `${Math.round(share * 100)}%` : ""}</span>
+          </span>
+          {share > 0 && (
+            <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-muted">
+              <span className="block h-full rounded-full bg-foreground" style={{ width: `${share * 100}%` }} />
+            </span>
+          )}
+        </span>
+        <Pencil className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+      </button>
+    </li>
   )
 }

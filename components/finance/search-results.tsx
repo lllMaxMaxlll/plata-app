@@ -22,8 +22,8 @@ export function SearchResults({
 
   return (
     <section className="space-y-4">
-      <div className="rounded-2xl border-2 border-border bg-sky p-4 text-ink shadow-sm">
-        <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] font-semibold">
+      <div className="rounded-2xl border-2 border-line bg-card p-4 shadow-md">
+        <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
           <span>
             {count} {count === 1 ? "movimiento" : "movimientos"}
           </span>

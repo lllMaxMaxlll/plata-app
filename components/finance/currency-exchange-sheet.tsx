@@ -200,7 +200,7 @@ export function CurrencyExchangeSheet({ open, onClose }: CurrencyExchangeSheetPr
 
   return (
     <ResponsiveDialog open={open} onOpenChange={(isOpen) => !isOpen && !submitting && onClose()}>
-      <ResponsiveDialogContent className="w-full sm:max-w-xl max-w-[calc(100vw-2rem)] h-auto max-h-[90vh] rounded-xl bg-card border border-border p-6 shadow-2xl overflow-y-auto overflow-x-hidden transition-all duration-200">
+      <ResponsiveDialogContent className="w-full sm:max-w-xl max-w-[calc(100vw-2rem)] h-auto max-h-[90vh] rounded-xl bg-card border-2 border-line p-6 shadow-md overflow-y-auto overflow-x-hidden transition-all duration-200">
         <ResponsiveDialogHeader className="text-left pb-1">
           <ResponsiveDialogTitle className="text-lg font-semibold tracking-tight text-foreground">
             Cambio de Moneda
@@ -311,7 +311,7 @@ export function CurrencyExchangeSheet({ open, onClose }: CurrencyExchangeSheetPr
                     value={formatDecimalInput(rate)}
                     onChange={(e) => handleRateChange(e.target.value)}
                     placeholder="Ej. 1350 o 1050"
-                    className="h-10 pl-7 text-sm font-semibold tabular-nums rounded-xl border-border bg-card/60"
+                    className="h-11 md:h-10 pl-7 text-sm font-semibold tabular-nums rounded-xl border-border bg-card/60"
                     required
                   />
                 </div>
@@ -335,12 +335,12 @@ export function CurrencyExchangeSheet({ open, onClose }: CurrencyExchangeSheetPr
                             value={formatDecimalInput(arsAmount)}
                             onChange={(e) => handleArsChange(e.target.value)}
                             placeholder="0"
-                            className="h-10 pl-6 text-sm font-semibold tabular-nums rounded-xl border-border bg-card/60"
+                            className="h-11 md:h-10 pl-6 text-sm font-semibold tabular-nums rounded-xl border-border bg-card/60"
                           />
                         </div>
                       </div>
 
-                      <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary self-end mb-1">
+                      <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-foreground self-end mb-1">
                         <ArrowLeftRight className="size-4" />
                       </div>
 
@@ -357,7 +357,7 @@ export function CurrencyExchangeSheet({ open, onClose }: CurrencyExchangeSheetPr
                             value={formatDecimalInput(usdAmount)}
                             onChange={(e) => handleUsdChange(e.target.value)}
                             placeholder="0.00"
-                            className="h-10 pl-9 text-sm font-semibold tabular-nums rounded-xl border-border bg-card/60"
+                            className="h-11 md:h-10 pl-9 text-sm font-semibold tabular-nums rounded-xl border-border bg-card/60"
                           />
                         </div>
                       </div>
@@ -377,12 +377,12 @@ export function CurrencyExchangeSheet({ open, onClose }: CurrencyExchangeSheetPr
                             value={formatDecimalInput(usdAmount)}
                             onChange={(e) => handleUsdChange(e.target.value)}
                             placeholder="0.00"
-                            className="h-10 pl-9 text-sm font-semibold tabular-nums rounded-xl border-border bg-card/60"
+                            className="h-11 md:h-10 pl-9 text-sm font-semibold tabular-nums rounded-xl border-border bg-card/60"
                           />
                         </div>
                       </div>
 
-                      <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary self-end mb-1">
+                      <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-foreground self-end mb-1">
                         <ArrowLeftRight className="size-4" />
                       </div>
 
@@ -399,7 +399,7 @@ export function CurrencyExchangeSheet({ open, onClose }: CurrencyExchangeSheetPr
                             value={formatDecimalInput(arsAmount)}
                             onChange={(e) => handleArsChange(e.target.value)}
                             placeholder="0"
-                            className="h-10 pl-6 text-sm font-semibold tabular-nums rounded-xl border-border bg-card/60"
+                            className="h-11 md:h-10 pl-6 text-sm font-semibold tabular-nums rounded-xl border-border bg-card/60"
                           />
                         </div>
                       </div>
@@ -441,7 +441,7 @@ export function CurrencyExchangeSheet({ open, onClose }: CurrencyExchangeSheetPr
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                   placeholder={isBuy ? "Ej. Compra de dólar MEP" : "Ej. Venta de dólares por gastos"}
-                  className="h-10 text-sm rounded-xl border-border bg-card/60"
+                  className="h-11 md:h-10 text-sm rounded-xl border-border bg-card/60"
                 />
               </div>
 

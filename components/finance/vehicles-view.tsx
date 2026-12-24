@@ -36,23 +36,23 @@ import { IconTile, pageClass } from "./lucas-ui"
 const LOGS_PAGE_SIZE = 15
 
 const LOG_METADATA: Record<VehicleLogType, { label: string; Icon: LucideIcon; tone: string }> = {
-  fuel: { label: "Nafta", Icon: Fuel, tone: "bg-lime" },
+  fuel: { label: "Nafta", Icon: Fuel, tone: "bg-honey" },
   service: { label: "Service", Icon: Wrench, tone: "bg-sky" },
   part: { label: "Repuesto", Icon: Settings, tone: "bg-grape" },
-  gear: { label: "Indumentaria", Icon: ShoppingBag, tone: "bg-paper" },
-  insurance: { label: "Seguro y patente", Icon: ShieldAlert, tone: "bg-coral" },
+  gear: { label: "Indumentaria", Icon: ShoppingBag, tone: "bg-mint" },
+  insurance: { label: "Seguro y patente", Icon: ShieldAlert, tone: "bg-peach" },
   other: { label: "Otro", Icon: Sparkles, tone: "bg-muted text-foreground" },
 }
 
 function Stat({ label, value, unit, hint }: { label: string; value: string; unit?: string; hint: string }) {
   return (
     <section className="min-w-0 rounded-2xl border-2 border-border bg-card p-3">
-      <p className="font-mono text-[10px] font-semibold uppercase text-muted-foreground">{label}</p>
-      <p className="mt-0.5 truncate text-lg font-extrabold tracking-tight sm:text-xl">
+      <p className="text-xs font-semibold uppercase text-muted-foreground">{label}</p>
+      <p className="mt-0.5 truncate text-base font-extrabold tracking-tighter sm:text-xl sm:tracking-tight">
         {value}
         {unit && <span className="ml-1 text-xs font-bold">{unit}</span>}
       </p>
-      <p className="truncate font-mono text-[10px] text-muted-foreground">{hint}</p>
+      <p className="truncate text-xs text-muted-foreground">{hint}</p>
     </section>
   )
 }
@@ -266,20 +266,20 @@ export function VehiclesView() {
                   onClick={() => setActiveVehId(v.id)}
                   aria-pressed={active}
                   className={cn(
-                    "flex shrink-0 cursor-pointer items-center gap-2 rounded-full border-2 border-border px-3.5 py-1.5 text-sm font-bold transition-colors",
-                    active ? "bg-lime text-ink" : "bg-card hover:bg-muted"
+                    "flex shrink-0 cursor-pointer items-center gap-2 min-h-11 rounded-full border-2 border-input px-3.5 py-1.5 text-sm font-bold transition-colors",
+                    active ? "border-foreground bg-foreground text-background" : "bg-card hover:bg-muted"
                   )}
                 >
                   <Icon className="size-4" />
                   {v.name}
-                  <span className="font-mono text-[10px] font-semibold opacity-70">{v.odometer.toLocaleString("es-AR")} km</span>
+                  <span className="font-mono text-xs font-semibold opacity-70">{v.odometer.toLocaleString("es-AR")} km</span>
                 </button>
               )
             })}
             <button
               type="button"
               onClick={handleAddVehicle}
-              className="flex shrink-0 cursor-pointer items-center gap-1 rounded-full border-2 border-dashed border-border px-3.5 py-1.5 text-sm font-semibold text-muted-foreground transition-colors hover:border-border hover:text-foreground"
+              className="flex shrink-0 cursor-pointer items-center gap-1 min-h-11 rounded-full border-2 border-dashed border-border px-3.5 py-1.5 text-sm font-semibold text-muted-foreground transition-colors hover:border-border hover:text-foreground"
             >
               <Plus className="size-4" />
               Vehículo
@@ -289,7 +289,7 @@ export function VehiclesView() {
           {activeVehicle && (
             <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
               <aside className="space-y-3 lg:sticky lg:top-0 lg:col-start-2 lg:row-start-1">
-                <section className="rounded-3xl border-2 border-border bg-sky p-4 text-ink shadow-md">
+                <section className="rounded-3xl border-2 border-line bg-card p-4 shadow-md">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="truncate text-xl font-extrabold tracking-tight">{activeVehicle.name}</p>
@@ -298,7 +298,7 @@ export function VehiclesView() {
                       </p>
                     </div>
                     {activeVehicle.plate && (
-                      <span className="shrink-0 rounded-md border-2 border-ink bg-white px-1.5 py-0.5 font-mono text-xs font-bold">
+                      <span className="shrink-0 rounded-md border-2 border-ink bg-white text-ink px-1.5 py-0.5 font-mono text-xs font-bold">
                         {activeVehicle.plate}
                       </span>
                     )}
@@ -307,13 +307,13 @@ export function VehiclesView() {
                     {activeVehicle.odometer.toLocaleString("es-AR")} <span className="text-lg">km</span>
                   </p>
                   {activeVehicle.fuelCapacity && (
-                    <p className="mt-1 font-mono text-[11px]">tanque de {activeVehicle.fuelCapacity} L</p>
+                    <p className="mt-1 text-xs">tanque de {activeVehicle.fuelCapacity} L</p>
                   )}
                   <Button
                     variant="outline"
                     size="sm"
                     onClick={() => handleEditVehicle(activeVehicle)}
-                    className="mt-3 border-ink bg-white text-ink"
+                    className="mt-3"
                   >
                     <Edit2 />
                     Editar ficha
@@ -350,7 +350,7 @@ export function VehiclesView() {
                   <Stat
                     label="Por km"
                     value={!stats.missingExchangeRate && stats.costPerKm > 0 ? formatShort(stats.costPerKm, "ARS") : "—"}
-                    hint="desde el primer registro"
+                    hint="histórico"
                   />
                   <Stat label="Total" value={stats.missingExchangeRate ? "—" : formatShort(stats.totalSpent, "ARS")} hint={stats.spentByCurrency.USD > 0 ? "USD al cambio actual" : "en la bitácora"} />
                 </div>
@@ -410,7 +410,7 @@ export function VehiclesView() {
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder="Buscar: YPF, aceite, casco…"
                       aria-label="Buscar en la bitácora"
-                      className="h-10 w-full rounded-xl border-2 border-border bg-card pr-3 pl-9 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-3 focus-visible:ring-ring"
+                      className="h-11 w-full rounded-xl border-2 border-input bg-card pr-3 pl-9 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-3 focus-visible:ring-ring"
                     />
                   </div>
                   <div className="no-scrollbar -mx-1 mb-3 flex gap-1.5 overflow-x-auto px-1 pb-1" role="group" aria-label="Tipo de registro">
@@ -421,8 +421,8 @@ export function VehiclesView() {
                         aria-pressed={typeFilter === t}
                         onClick={() => setTypeFilter(t)}
                         className={cn(
-                          "shrink-0 cursor-pointer rounded-full border-2 border-border px-3 py-1 text-xs font-semibold transition-colors",
-                          typeFilter === t ? "bg-lime text-ink" : "bg-card hover:bg-muted"
+                          "min-h-11 shrink-0 cursor-pointer rounded-full border-2 border-input px-3.5 py-1 md:min-h-8 text-xs font-semibold transition-colors",
+                          typeFilter === t ? "border-foreground bg-foreground text-background" : "bg-card hover:bg-muted"
                         )}
                       >
                         {t === "all" ? "Todo" : LOG_METADATA[t].label}
@@ -449,7 +449,7 @@ export function VehiclesView() {
                             key={l.id}
                             {...clickableRowProps(() => handleEditLog(l), `Editar registro ${details}`)}
                             className={cn(
-                              "-mx-1.5 flex cursor-pointer items-center gap-3 rounded-lg px-1.5 py-2.5 transition-colors hover:bg-lime/20",
+                              "-mx-1.5 flex cursor-pointer items-center gap-3 rounded-lg px-1.5 py-2.5 transition-colors hover:bg-muted",
                               focusRing
                             )}
                           >
@@ -463,7 +463,7 @@ export function VehiclesView() {
                             </div>
                             <div className="shrink-0 text-right">
                               <p className="font-mono text-sm font-semibold">−{formatShort(l.amount, vehicleLogCurrency(l, accounts, transactions))}</p>
-                              <p className="font-mono text-[11px] text-muted-foreground">{formatVehicleDate(l.date, "dd MMM")}</p>
+                              <p className="text-xs text-muted-foreground">{formatVehicleDate(l.date, "dd MMM")}</p>
                             </div>
                           </li>
                         )

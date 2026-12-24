@@ -33,7 +33,7 @@ export function ProfileView({
   const { mask } = useUI()
 
   const items: Item[] = [
-    { Icon: Tag, label: "Categorías", hint: "Las que sugiere Anotar", tone: "bg-lime", onClick: onManageCategories },
+    { Icon: Tag, label: "Categorías", hint: "Las que sugiere Anotar", tone: "bg-honey", onClick: onManageCategories },
     { Icon: Wallet, label: ROUTES.accounts.label, hint: "Bancos, billeteras y efectivo", tone: "bg-sky", href: ROUTES.accounts.href },
     { Icon: CreditCard, label: ROUTES.wallet.label, hint: "Tarjetas del atajo y bitácora", tone: "bg-sky", href: ROUTES.wallet.href },
     { Icon: ShieldCheck, label: "Seguridad", hint: "Contraseña y verificación", tone: "bg-muted text-foreground", onClick: onManageSecurity },
@@ -80,7 +80,7 @@ export function ProfileView({
                 </>
               )
               const className =
-                "flex w-full cursor-pointer items-center gap-3 border-b-[1.5px] border-dashed border-border px-4 py-3 text-left text-sm transition-colors hover:bg-lime/25"
+                "flex w-full cursor-pointer items-center gap-3 border-b-[1.5px] border-dashed border-border px-4 py-3 text-left text-sm transition-colors hover:bg-muted"
               return (
                 <li key={item.label} className="last:[&>*]:border-b-0">
                   {"href" in item ? (
@@ -133,7 +133,7 @@ function ProfileCard() {
   }
 
   return (
-    <section className="flex items-center gap-3.5 rounded-2xl border-2 border-border bg-card p-4 text-card-foreground shadow-md">
+    <section className="flex items-center gap-3.5 rounded-2xl border-2 border-line bg-card p-4 text-card-foreground shadow-md">
       <div className="relative shrink-0">
         <button
           type="button"
@@ -203,20 +203,20 @@ function ProfileCard() {
               setName(user?.name ?? "")
               setEditingName(true)
             }}
-            className="group flex max-w-full cursor-pointer items-center gap-1.5 rounded-md text-left focus-visible:ring-3 focus-visible:ring-ink focus-visible:outline-none"
+            className="touch group flex max-w-full cursor-pointer items-center gap-1.5 rounded-md text-left focus-visible:ring-3 focus-visible:ring-ink focus-visible:outline-none"
             aria-label="Editar nombre"
           >
             <span className="truncate text-lg font-extrabold">{user?.name}</span>
             <Pencil className="size-3.5 shrink-0 opacity-60 transition-opacity group-hover:opacity-100" />
           </button>
         )}
-        <p className="truncate font-mono text-xs">{user?.email}</p>
+        <p className="truncate text-xs">{user?.email}</p>
         {user?.avatarUrl && !editingName && (
           <button
             type="button"
             disabled={busy !== null}
             onClick={() => void run("photo", { avatar: null }, "Foto quitada.")}
-            className="mt-1 cursor-pointer font-mono text-[11px] font-semibold underline underline-offset-2 disabled:opacity-50"
+            className="touch mt-1 cursor-pointer text-xs font-semibold underline underline-offset-2 disabled:opacity-50"
           >
             quitar foto
           </button>
@@ -242,7 +242,7 @@ function DefaultAccountsSection() {
         const options = accounts.filter((a) => a.currency === currency)
         return (
           <div key={currency} className="flex items-center gap-3">
-            <span className="w-10 shrink-0 font-mono text-xs font-semibold">{currency}</span>
+            <span className="w-10 shrink-0 text-xs font-semibold">{currency}</span>
             <OptionSelect
               ariaLabel={`Cuenta por defecto en ${currency}`}
               value={defaultAccounts[currency] ?? NO_DEFAULT}
@@ -263,7 +263,7 @@ function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-2xl border-2 border-border bg-card p-3 text-center">
       <p className="truncate text-base font-extrabold">{value}</p>
-      <p className="mt-0.5 font-mono text-[10px] uppercase text-muted-foreground">{label}</p>
+      <p className="mt-0.5 text-xs uppercase text-muted-foreground">{label}</p>
     </div>
   )
 }

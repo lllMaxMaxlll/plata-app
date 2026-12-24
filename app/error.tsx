@@ -19,7 +19,7 @@ export default function Error({
 
   return (
     <div className="flex min-h-[70vh] flex-col items-center justify-center p-6 text-center">
-      <div className="flex size-16 items-center justify-center rounded-xl bg-destructive/10 text-destructive border border-destructive/20 shadow-lg mb-4">
+      <div className="flex size-16 items-center justify-center rounded-xl bg-destructive/10 text-destructive border border-destructive/20 mb-4">
         <AlertTriangle className="size-8" />
       </div>
 
@@ -31,7 +31,7 @@ export default function Error({
       </p>
 
       {error.message && (
-        <div className="mt-4 rounded-xl border border-border/40 bg-card/40 px-4 py-2.5 text-[11px] font-mono text-muted-foreground/80 max-w-md truncate">
+        <div className="mt-4 rounded-xl border border-border/40 bg-card/40 px-4 py-2.5 text-xs font-mono text-muted-foreground/80 max-w-md truncate">
           {error.message}
         </div>
       )}

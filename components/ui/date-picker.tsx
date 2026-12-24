@@ -81,7 +81,7 @@ export function DatePicker({
       </PopoverTrigger>
       <PopoverContent
         align={align}
-        className="w-auto rounded-2xl border border-border bg-popover p-0 shadow-xl"
+        className="w-auto rounded-2xl border-2 border-line bg-popover p-0 shadow-md"
       >
         <Calendar
           mode="single"

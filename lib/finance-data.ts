@@ -43,17 +43,6 @@ export interface Category {
   isFixed?: boolean
 }
 
-export const DEFAULT_COLORS = [
-  "oklch(0.76 0.16 156)", // Emerald
-  "oklch(0.7 0.13 230)",  // Blue
-  "oklch(0.78 0.15 75)",   // Yellow/Gold
-  "oklch(0.66 0.18 350)",  // Orange/Rose
-  "oklch(0.64 0.21 22)",   // Red
-  "oklch(0.65 0.2 290)",   // Purple
-  "oklch(0.7 0.18 330)",   // Pink
-  "oklch(0.75 0.14 190)",  // Teal
-]
-
 export const INCOME_CATEGORIES = ["Salario", "Efectivo", "Inversiones", "Trabajo Extra"]
 export const EXPENSE_CATEGORIES = ["Comida", "Servicios", "Transporte", "Alquiler", "Otros"]
 
@@ -98,6 +87,12 @@ export function formatShort(amount: number, currency: Currency): string {
   return `${amount < 0 ? "-" : ""}${symbol}${formatted}`
 }
 
+/** Cantidad de acciones: las fracciones largas del broker no entran ni se leen. */
+export function formatShares(shares: number): string {
+  const text = shares.toLocaleString("es-AR", { maximumFractionDigits: 4 })
+  return `${text} ${shares === 1 ? "acción" : "acciones"}`
+}
+
 /**
  * Formato abreviado para ejes y etiquetas apretadas: 1,2 M, 153 M, 4,5 k.
  *
@@ -132,14 +127,6 @@ export function formatCompact(amount: number, currency: Currency): string {
   return `${sign}${symbol}${abs.toLocaleString("es-AR", {
     maximumFractionDigits: abs < 100 && currency === "USD" ? 2 : 0,
   })}`
-}
-
-export const CATEGORY_COLORS: Record<string, string> = {
-  Comida: "var(--chart-1)",
-  Servicios: "var(--chart-2)",
-  Transporte: "var(--chart-3)",
-  Alquiler: "var(--chart-4)",
-  Otros: "var(--chart-5)",
 }
 
 // ---------------------------------------------------------------------------

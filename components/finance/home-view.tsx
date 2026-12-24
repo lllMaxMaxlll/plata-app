@@ -47,7 +47,7 @@ export function HomeView({ onEditTransaction }: { onEditTransaction: (tx: Transa
           <button
             type="button"
             onClick={ui.handleOpenAnotar}
-            className="flex w-full cursor-pointer items-center gap-2.5 rounded-2xl border-2 border-ink bg-lime px-3.5 py-3 text-left text-sm text-ink transition-colors hover:bg-lime/85"
+            className="flex w-full cursor-pointer items-center gap-2.5 rounded-2xl border-2 border-input bg-card px-3.5 py-3 text-left text-sm transition-colors hover:bg-muted"
           >
             <Plus className="size-4.5 shrink-0" strokeWidth={2.5} />
             <span className="min-w-0 truncate">
@@ -118,11 +118,11 @@ function BalanceCard() {
   }
 
   return (
-    <section className="rounded-3xl border-2 border-border bg-card p-4 text-card-foreground shadow-md">
+    <section className="rounded-3xl border-2 border-line bg-card p-4 text-card-foreground shadow-md">
       <div className="flex items-center justify-between gap-2">
         <span className="text-sm font-bold">Tenés</span>
-        <div className="flex items-center gap-1.5">
-          <div className="inline-flex overflow-hidden rounded-full border-2 border-border bg-muted" role="group" aria-label="Moneda">
+        <div className="flex items-center gap-2.5">
+          <div className="inline-flex rounded-full border-2 border-input" role="group" aria-label="Moneda">
             {(["ARS", "USD"] as const).map((c) => (
               <button
                 key={c}
@@ -130,8 +130,8 @@ function BalanceCard() {
                 aria-pressed={currency === c}
                 onClick={() => setCurrency(c)}
                 className={cn(
-                  "cursor-pointer px-2.5 py-0.5 font-mono text-[11px] font-semibold",
-                  currency === c ? "bg-lime text-ink" : "text-muted-foreground"
+                  "touch min-w-11 cursor-pointer rounded-full px-2.5 py-1 text-xs font-semibold",
+                  currency === c ? "border-foreground bg-foreground text-background" : "text-muted-foreground"
                 )}
               >
                 {c}
@@ -142,7 +142,7 @@ function BalanceCard() {
             type="button"
             onClick={toggleBalancesHidden}
             aria-label={balancesHidden ? "Mostrar saldos" : "Ocultar saldos"}
-            className="flex size-8 cursor-pointer items-center justify-center rounded-full hover:bg-muted"
+            className="touch flex size-9 cursor-pointer items-center justify-center rounded-full hover:bg-muted"
           >
             {balancesHidden ? <EyeOff className="size-4.5" /> : <Eye className="size-4.5" />}
           </button>
@@ -153,7 +153,7 @@ function BalanceCard() {
         {mask(formatShort(total, currency))}
       </p>
 
-      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px]">
+      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
         {settingsLoaded && !worth.fxConfigured ? (
           <>
             <span>Sin dólar cargado: consolido a {formatShort(worth.fxRate, "ARS")}</span>
@@ -161,9 +161,9 @@ function BalanceCard() {
               type="button"
               onClick={syncFx}
               disabled={syncing}
-              className="inline-flex cursor-pointer items-center gap-1 font-semibold underline underline-offset-2"
+              className="touch inline-flex cursor-pointer items-center gap-1 font-semibold underline underline-offset-2"
             >
-              <RefreshCw className={cn("size-3", syncing && "animate-spin")} />
+              <RefreshCw className={cn("size-3.5", syncing && "animate-spin")} />
               traer cotización
             </button>
           </>
@@ -177,9 +177,9 @@ function BalanceCard() {
               onClick={syncFx}
               disabled={syncing}
               aria-label="Actualizar cotización"
-              className="inline-flex cursor-pointer items-center rounded-full p-0.5 hover:bg-muted"
+              className="touch inline-flex cursor-pointer items-center rounded-full p-1 hover:bg-muted"
             >
-              <RefreshCw className={cn("size-3", syncing && "animate-spin")} />
+              <RefreshCw className={cn("size-3.5", syncing && "animate-spin")} />
             </button>
           </>
         )}
@@ -209,11 +209,11 @@ function WeekMeter({ now }: { now: Date }) {
         aria-valuenow={Math.round(fill * 100)}
       >
         <div
-          className={cn("h-full border-border", over ? "bg-coral" : "bg-lime")}
+          className={cn("h-full border-border", over ? "bg-coral" : "bg-foreground")}
           style={{ width: `${fill * 100}%`, borderRightWidth: fill > 0 && fill < 1 ? 2 : 0 }}
         />
       </div>
-      <div className="mt-1.5 flex justify-between gap-3 font-mono text-[11px]">
+      <div className="mt-1.5 flex justify-between gap-3 text-xs">
         <span>gastaste {mask(formatShort(pace.spent, "ARS"))}</span>
         <span className="text-muted-foreground">
           {pace.average === null

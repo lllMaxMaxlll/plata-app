@@ -95,7 +95,7 @@ export default function UpdatePasswordPage() {
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-6 py-12 md:max-w-lg md:px-0">
-      <Card className="p-8 md:p-10 shadow-2xl rounded-[32px]">
+      <Card className="p-8 md:p-10 border-line shadow-lg">
         <div className="flex flex-col items-center gap-3 pb-6 text-center">
           <AppIcon className="size-14" />
           <div>

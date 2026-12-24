@@ -4,7 +4,9 @@
 
 /*
  * EN MANO: Perla en claro, Tinta suave en oscuro y lima para las acciones.
- * Los contornos usan `border`, independientes del color del texto.
+ * `border` separa; `line` (tinta) más sombra dura marcan lo que importa: la
+ * tarjeta principal, el botón de acción y lo que flota. El resto va plano.
+ * Lima es sólo acción y coral sólo urgencia: lo elegido va en tinta.
  * El tema efectivo lo fija `lib/theme.ts` en
  * <html data-theme>, según lo que eligió el usuario o, si no eligió, el sistema.
  */
@@ -55,7 +57,11 @@
   --color-coral: var(--coral);
   --color-sky: var(--sky);
   --color-grape: var(--grape);
+  --color-mint: var(--mint);
+  --color-honey: var(--honey);
+  --color-peach: var(--peach);
   --color-ink: var(--ink);
+  --color-line: var(--line);
   --color-paper: var(--paper);
 
   --radius-sm: calc(var(--radius) * 0.6);
@@ -66,7 +72,7 @@
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
 
-  /* Sombras duras: relieve de imprenta en Perla, más discreto en Tinta suave. */
+  /* Sombras duras: tinta en Perla; en Tinta suave, más clara que el fondo para que se vea. */
   --shadow-2xs: 1px 1px 0 var(--shadow-ink);
   --shadow-xs: 2px 2px 0 var(--shadow-ink);
   --shadow-sm: 3px 3px 0 var(--shadow-ink);
@@ -86,7 +92,12 @@
   --coral: #ff9479;
   --sky: #b3d6e8;
   --grape: #d0c2e7;
+  --mint: #a9dcc6;
+  --honey: #efd36c;
+  --peach: #ffcfa3;
   --shadow-ink: #141414;
+  /* Contorno de lo que lleva sombra. */
+  --line: #141414;
 
   --background: var(--paper);
   --foreground: #20271e;
@@ -130,11 +141,15 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --shadow-ink: #0b0e0b;
+  --shadow-ink: #5d6658;
+  --line: #b6bbae;
   --lime: #c6e76b;
   --coral: #f0aa95;
   --sky: #accbdf;
   --grape: #c6b9e2;
+  --mint: #9ccfb9;
+  --honey: #dfc25c;
+  --peach: #edbd90;
 
   --background: #181a18;
   --foreground: #f2f0e8;
@@ -194,6 +209,26 @@
  */
 html [data-sonner-toaster] {
   font-family: var(--font-sans);
+}
+
+/*
+ * Área táctil de 44 px sin agrandar el control. Va en `components` para que un
+ * `absolute` puesto en el elemento le gane al `relative`. No sirve dentro de un
+ * contenedor con overflow: ahí el control tiene que medir 44 px de verdad.
+ */
+@layer components {
+  .touch {
+    position: relative;
+  }
+  .touch::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 2.75rem);
+    height: max(100%, 2.75rem);
+    transform: translate(-50%, -50%);
+  }
 }
 
 /* Hide scrollbars for horizontal scroll areas */

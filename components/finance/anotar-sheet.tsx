@@ -70,9 +70,9 @@ export function AnotarSheet({ open, onClose }: { open: boolean; onClose: () => v
             enterKeyHint={question ? "search" : "done"}
             placeholder="30 lucas super galicia"
             aria-label="Anotar un movimiento o hacer una pregunta"
-            className="w-full rounded-2xl border-2 border-input bg-card px-4 py-3.5 text-lg font-semibold shadow-md outline-none placeholder:font-normal placeholder:text-muted-foreground focus-visible:ring-3 focus-visible:ring-ring"
+            className="w-full rounded-2xl border-2 border-line bg-card px-4 py-3.5 text-lg font-semibold outline-none placeholder:font-normal placeholder:text-muted-foreground focus-visible:ring-3 focus-visible:ring-ring"
           />
-          <p className="mt-2 hidden font-mono text-[11px] text-muted-foreground md:block">
+          <p className="mt-2 hidden text-xs text-muted-foreground md:block">
             entiendo lucas · k · palos · “ayer” · nombre de la cuenta
           </p>
         </div>
@@ -115,7 +115,7 @@ function Starters({ onPick }: { onPick: (value: string) => void }) {
               key={example}
               type="button"
               onClick={() => onPick(example)}
-              className="cursor-pointer rounded-full border-2 border-border bg-card px-3 py-1 text-xs font-semibold transition-colors hover:bg-lime hover:text-ink"
+              className="min-h-11 cursor-pointer rounded-full border-2 border-input bg-card px-3.5 py-1 text-xs font-semibold transition-colors hover:bg-muted"
             >
               {example}
             </button>
@@ -225,10 +225,10 @@ function ExpensePanel({ text, onSaved }: { text: string; onSaved: () => void }) 
       className="mt-2 rounded-2xl border-2 border-border bg-card p-3 md:mt-5 md:p-4"
     >
       <div className="flex items-center justify-between gap-2">
-        <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           Lo entendí así
         </p>
-        <div className="inline-flex overflow-hidden rounded-full border-2 border-border" role="group" aria-label="Tipo">
+        <div className="inline-flex rounded-full border-2 border-input" role="group" aria-label="Tipo">
           {(["expense", "income"] as const).map((value) => (
             <button
               key={value}
@@ -239,7 +239,7 @@ function ExpensePanel({ text, onSaved }: { text: string; onSaved: () => void }) 
                 setPickedCategory(null)
               }}
               className={cn(
-                "cursor-pointer px-2.5 py-0.5 font-mono text-[11px] font-semibold",
+                "touch cursor-pointer rounded-full px-3 py-1 text-xs font-semibold",
                 kind === value ? "bg-foreground text-background" : "bg-card"
               )}
             >
@@ -253,7 +253,7 @@ function ExpensePanel({ text, onSaved }: { text: string; onSaved: () => void }) 
         <p className="mt-3 text-sm">{message}</p>
       ) : (
         <div className="mt-3 flex flex-wrap gap-2">
-          <Chip label="monto" tone={amount ? "coral" : "missing"}>
+          <Chip label="monto" tone={amount ? "strong" : "missing"}>
             {amount !== null
               ? `${kind === "expense" ? "−" : "+"}${currency ? formatShort(amount, currency) : amount.toLocaleString("es-AR")}`
               : "¿cuánto?"}
@@ -342,7 +342,7 @@ function QuestionPanel({ query, onClose }: { query: string; onClose: () => void 
       }}
       className="mt-5 rounded-2xl border-2 border-border bg-card p-4"
     >
-      <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+      <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
         Es una pregunta · busco en tu historial
       </p>
 
@@ -423,19 +423,19 @@ function Chip({
   children,
 }: {
   label: string
-  tone: "coral" | "plain" | "missing"
+  tone: "strong" | "plain" | "missing"
   children: React.ReactNode
 }) {
   return (
     <span
       className={cn(
         "max-w-full rounded-xl border-2 px-2.5 py-1.5 text-sm font-semibold",
-        tone === "coral" && "border-border bg-coral text-ink",
+        tone === "strong" && "border-foreground bg-foreground text-background",
         tone === "plain" && "border-border bg-background",
         tone === "missing" && "border-dashed border-border text-muted-foreground"
       )}
     >
-      <span className={cn("block font-mono text-[10px] font-normal", tone === "coral" ? "text-ink/70" : "text-muted-foreground")}>
+      <span className={cn("block text-xs font-normal", tone === "strong" ? "opacity-80" : "text-muted-foreground")}>
         {label}
       </span>
       <span className="block truncate">{children}</span>
@@ -460,7 +460,7 @@ function Option({ active, onClick, children }: { active: boolean; onClick: () =>
       aria-pressed={active}
       className={cn(
         "min-h-11 shrink-0 cursor-pointer rounded-full border-2 border-border px-3 py-1 text-xs font-semibold transition-colors",
-        active ? "bg-lime text-ink" : "bg-card hover:bg-muted"
+        active ? "border-foreground bg-foreground text-background" : "bg-card hover:bg-muted"
       )}
     >
       {children}

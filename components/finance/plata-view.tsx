@@ -16,9 +16,10 @@ import { useUI } from "./ui-context"
 import { BlockHeader, Pill, pageClass } from "./lucas-ui"
 import { useAgenda, useNetWorth, useToARS } from "./use-lucas-data"
 import { PageHeader } from "./page-header"
+import { useCategoryColor } from "./use-category-style"
 
 /** Colores de los tramos de "Dónde está", en orden. El último es para "otras". */
-const SLICE_COLORS = ["bg-lime", "bg-sky", "bg-grape", "bg-coral", "bg-muted"]
+const SLICE_COLORS = ["bg-sky", "bg-grape", "bg-honey", "bg-mint", "bg-muted"]
 
 /**
  * Plata: todo lo que tenés junto. Reemplaza el ir y venir entre Cuentas,
@@ -99,7 +100,7 @@ function WhereItIs() {
             {slices.map((s) => (
               <li key={s.name} className="flex items-center gap-1.5">
                 <span className={cn("size-2.5 rounded-[3px] border-[1.5px] border-border", s.color)} />
-                {s.name} {Math.round(s.share * 100)}%
+                {s.name} {s.share < 0.01 ? "<1" : Math.round(s.share * 100)}%
               </li>
             ))}
           </ul>
@@ -175,16 +176,17 @@ function Tile({
   return (
     <Link
       href={href}
-      className="block rounded-2xl border-2 border-border bg-card p-3 transition-colors hover:bg-lime/30"
+      className="block rounded-2xl border-2 border-border bg-card p-3 transition-colors hover:bg-muted"
     >
-      <span className="font-mono text-[10px] font-semibold uppercase text-muted-foreground">{label}</span>
+      <span className="text-xs font-semibold uppercase text-muted-foreground">{label}</span>
       <span className="mt-0.5 block truncate text-lg font-extrabold tracking-tight">{value}</span>
-      <span className="block truncate font-mono text-[11px]">{children}</span>
+      <span className="block truncate text-xs">{children}</span>
     </Link>
   )
 }
 
 function WhereItGoes() {
+  const colorOf = useCategoryColor()
   const { transactions, categories } = useFinance()
   const { mask } = useUI()
   const toARS = useToARS()
@@ -216,10 +218,10 @@ function WhereItGoes() {
           name,
           total,
           delta: before ? (total - before) / before : null,
-          color: categories.find((c) => c.name === name)?.color,
+          color: colorOf(name),
         }
       })
-  }, [transactions, categories, toARS, now])
+  }, [transactions, colorOf, toARS, now])
 
   const split = useMemo(() => {
     const fixedNames = new Set(categories.filter((c) => c.isFixed).map((c) => normalizeText(c.name)))
@@ -253,7 +255,7 @@ function WhereItGoes() {
             { label: "El resto", value: split.rest },
           ].map(({ label, value }) => (
             <div key={label} className="rounded-2xl border-2 border-border bg-card px-3.5 py-2">
-              <dt className="font-mono text-[11px] text-muted-foreground">{label}</dt>
+              <dt className="text-xs text-muted-foreground">{label}</dt>
               <dd className="truncate text-lg font-extrabold tracking-tight">{mask(formatShort(value, "ARS"))}</dd>
             </div>
           ))}
@@ -278,7 +280,7 @@ function WhereItGoes() {
                 {row.delta !== null && (
                   <span
                     className={cn(
-                      "w-16 shrink-0 text-right font-mono text-[10px]",
+                      "w-20 shrink-0 text-right font-mono text-xs",
                       row.delta > 0 ? "text-destructive" : "text-success"
                     )}
                   >
@@ -354,16 +356,15 @@ function Goals() {
             <li key={goal.id}>
               <Link
                 href={ROUTES.projections.href}
-                className="flex items-center justify-between gap-3 rounded-2xl border-2 border-border bg-grape px-3.5 py-3 text-ink transition-transform hover:-translate-y-px"
+                className="flex items-center justify-between gap-3 rounded-2xl border-2 border-border bg-card px-3.5 py-3 transition-colors hover:bg-muted"
               >
                 <span className="min-w-0">
                   <span className="block truncate font-bold">{goal.name}</span>
-                  <span className="font-mono text-[11px]">
-                    {goal.kind === "reserve" ? "reserva" : "compra"} · ver cuándo llegás
+                  <span className="text-xs">
+                    {(goal.paidAmount ?? 0) > 0 ? "lo que falta" : goal.kind === "reserve" ? "reserva" : "compra"} · ver cuándo llegás
                   </span>
                 </span>
                 <span className="shrink-0 font-mono text-sm font-semibold">
-                  {(goal.paidAmount ?? 0) > 0 && "faltan "}
                   {mask(formatShort(goalRemaining(goal), goal.currency))}
                 </span>
               </Link>

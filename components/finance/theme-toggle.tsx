@@ -32,8 +32,8 @@ export function ThemeToggle({ className }: { className?: string }) {
             aria-checked={active}
             onClick={() => setThemePreference(value)}
             className={cn(
-              "flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors",
-              active ? "bg-lime text-ink" : "text-muted-foreground hover:text-foreground"
+              "flex flex-1 cursor-pointer items-center justify-center gap-1.5 min-h-11 rounded-lg px-2.5 py-1.5 md:min-h-8 text-xs font-semibold transition-colors",
+              active ? "border-foreground bg-foreground text-background" : "text-muted-foreground hover:text-foreground"
             )}
           >
             <Icon className="size-3.5" />

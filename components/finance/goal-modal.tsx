@@ -142,10 +142,10 @@ export function GoalModal({
                   className="h-7"
                 >
                   <TabsList className="h-8">
-                    <TabsTrigger value="USD" className="h-6 px-2.5 text-[11px] font-semibold">
+                    <TabsTrigger value="USD" className="h-6 px-2.5 text-xs font-semibold">
                       USD
                     </TabsTrigger>
-                    <TabsTrigger value="ARS" className="h-6 px-2.5 text-[11px] font-semibold">
+                    <TabsTrigger value="ARS" className="h-6 px-2.5 text-xs font-semibold">
                       ARS
                     </TabsTrigger>
                   </TabsList>
@@ -177,7 +177,7 @@ export function GoalModal({
                 placeholder="0"
                 className="h-9 text-xs font-semibold tabular-nums"
               />
-              <p className="text-[11px] text-muted-foreground">Una seña o una entrada: se descuenta de lo que falta.</p>
+              <p className="text-xs text-muted-foreground">Una seña o una entrada: se descuenta de lo que falta.</p>
             </div>
 
             {/* Goal Type (Reserve vs Purchase) */}
@@ -197,7 +197,7 @@ export function GoalModal({
                     <ShieldCheck className="size-3.5" />
                     Reserva de Capital
                   </div>
-                  <p className="text-[11px] text-muted-foreground leading-tight">
+                  <p className="text-xs text-muted-foreground leading-tight">
                     Fondo de ahorro o colchón. Permanece en tu patrimonio.
                   </p>
                 </button>
@@ -215,7 +215,7 @@ export function GoalModal({
                     <ShoppingBag className="size-3.5" />
                     Compra / Gasto
                   </div>
-                  <p className="text-[11px] text-muted-foreground leading-tight">
+                  <p className="text-xs text-muted-foreground leading-tight">
                     Compra importante. Se descuenta del capital acumulado.
                   </p>
                 </button>

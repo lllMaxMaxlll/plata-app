@@ -102,10 +102,10 @@ export function AppShell({ children }: { children: ReactNode }) {
               </Link>
 
               <div className="flex flex-col gap-2">
-                <Button onClick={ui.handleOpenAnotar} className="h-10 w-full justify-start gap-2 bg-lime text-ink hover:bg-lime/85">
+                <Button onClick={ui.handleOpenAnotar} className="h-10 w-full justify-start gap-2">
                   <Plus data-icon="inline-start" className="size-4" strokeWidth={2.5} />
                   Anotar
-                  <kbd className="ml-auto rounded border-[1.5px] border-ink/40 px-1 font-mono text-[10px]">⌘K</kbd>
+                  <kbd className="ml-auto rounded border-[1.5px] border-ink/40 px-1 font-mono text-xs">⌘K</kbd>
                 </Button>
                 <Button onClick={ui.handleOpenExchange} variant="outline" className="h-9 w-full justify-start gap-2 text-xs">
                   <ArrowLeftRight data-icon="inline-start" className="size-3.5" />
@@ -124,7 +124,9 @@ export function AppShell({ children }: { children: ReactNode }) {
                         aria-current={pathname === item.href ? "page" : undefined}
                         className={cn(
                           "flex items-center gap-2.5 rounded-xl border-2 px-2.5 py-2 text-sm font-bold transition-colors",
-                          open ? "border-border bg-lime text-ink shadow-xs" : "border-transparent hover:bg-muted"
+                          pathname === item.href
+                            ? "border-foreground bg-foreground text-background"
+                            : open ? "border-transparent bg-muted" : "border-transparent hover:bg-muted"
                         )}
                       >
                         <Icon className="size-4.5" />
@@ -162,7 +164,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <UserAvatar user={user} className="size-8 text-xs" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-xs font-bold text-foreground">{user?.name}</p>
-                  <p className="truncate font-mono text-[11px] text-muted-foreground">{user?.email}</p>
+                  <p className="truncate text-xs text-muted-foreground">{user?.email}</p>
                 </div>
               </div>
 
@@ -200,11 +202,11 @@ export function AppShell({ children }: { children: ReactNode }) {
 
               <div className="flex items-center gap-3 rounded-xl border-2 border-border bg-card px-3 py-1.5 font-mono">
                 <div className="border-r-2 border-border pr-3">
-                  <p className="text-[10px] font-semibold uppercase text-muted-foreground">Pesos</p>
+                  <p className="text-xs font-semibold uppercase text-muted-foreground">Pesos</p>
                   <p className="text-xs font-bold tabular-nums">{ui.mask(formatShort(totalsByCurrency.ARS, "ARS"))}</p>
                 </div>
                 <div>
-                  <p className="text-[10px] font-semibold uppercase text-muted-foreground">Dólares</p>
+                  <p className="text-xs font-semibold uppercase text-muted-foreground">Dólares</p>
                   <p className="text-xs font-bold tabular-nums">{ui.mask(formatShort(totalsByCurrency.USD, "USD"))}</p>
                 </div>
                 <Button
