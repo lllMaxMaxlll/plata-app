@@ -1,8 +1,8 @@
-//! Movimientos: una tabla que se ordena, se filtra y se busca mientras escribís.
+//! Movimientos: por día como en la web, o en una tabla que se ordena. Con filtros al costado.
 
 use super::piezas::*;
 use super::{App, Eleccion};
-use crate::plata::{Filtro, Mes, Moneda, Movimiento, Tipo, dia, llano};
+use crate::plata::{Centavos, Filtro, Mes, Moneda, Movimiento, Tipo, dia, llano};
 use chrono::{Datelike, Days, Local, NaiveDate};
 use gtk::glib::BoxedAnyObject;
 use gtk::prelude::*;
@@ -11,29 +11,36 @@ use std::cell::{Cell, RefCell};
 use std::cmp::Ordering;
 use std::rc::Rc;
 
-/// Una fila lista para mostrar.
+/// Una fila lista para la tabla.
 struct Linea {
     movimiento: Movimiento,
     cuenta: String,
 }
 
+/// Una fila de la lista por día.
+enum Renglon {
+    Dia { dia: NaiveDate, gastado: Centavos },
+    Uno { movimiento: Movimiento, primero: bool, ultimo: bool },
+}
+
 const TIPOS: [(&str, Option<Tipo>); 4] = [
     ("Todos", None),
-    ("Gastos", Some(Tipo::Expense)),
     ("Ingresos", Some(Tipo::Income)),
-    ("Transferencias", Some(Tipo::Transfer)),
+    ("Gastos", Some(Tipo::Expense)),
+    ("Transf.", Some(Tipo::Transfer)),
 ];
 const PERIODOS: [&str; 4] = ["Siempre", "Últimos 7 días", "Últimos 90 días", "Este año"];
 
 pub struct Pantalla {
     pub raiz: gtk::Box,
     pub busqueda: gtk::SearchEntry,
-    tipo: gtk::DropDown,
+    tipo: adw::ToggleGroup,
     cuenta: gtk::DropDown,
     categoria: gtk::DropDown,
     periodo: gtk::DropDown,
     filas: gio::ListStore,
-    pie: gtk::Label,
+    por_dia: gio::ListStore,
+    totales: gtk::Box,
     /// Lo que hay detrás de cada opción de los desplegables; el 0 es "todas".
     cuentas: RefCell<Vec<String>>,
     categorias: RefCell<Vec<String>>,
@@ -48,59 +55,123 @@ fn poner(desplegable: &gtk::DropDown, opciones: &[&str]) {
 
 impl Pantalla {
     pub fn nueva(app: &Rc<App>) -> Rc<Self> {
-        let raiz = columna(12);
+        let raiz = fila(24);
         raiz.set_margin_start(24);
         raiz.set_margin_end(24);
         raiz.set_margin_bottom(20);
-        let busqueda =
-            gtk::SearchEntry::builder().placeholder_text("Buscar por nota, categoría o cuenta").hexpand(true).build();
+        let busqueda = gtk::SearchEntry::builder().placeholder_text("Buscar por nota, categoría o cuenta").build();
+        let tipo = adw::ToggleGroup::builder().homogeneous(true).build();
+        for (nombre, _) in TIPOS {
+            tipo.add(adw::Toggle::builder().label(nombre).build());
+        }
         let desplegable = |ayuda: &str| gtk::DropDown::builder().tooltip_text(ayuda).build();
         let pantalla = Rc::new(Self {
             raiz,
             busqueda,
-            tipo: desplegable("Tipo"),
+            tipo,
             cuenta: desplegable("Cuenta"),
             categoria: desplegable("Categoría"),
             periodo: desplegable("Período"),
             filas: gio::ListStore::new::<BoxedAnyObject>(),
-            pie: parrafo("", &["suave"]),
+            por_dia: gio::ListStore::new::<BoxedAnyObject>(),
+            totales: tarjeta(&["principal"]),
             cuentas: Default::default(),
             categorias: Default::default(),
             meses: Default::default(),
             quieta: Cell::new(false),
         });
-        poner(&pantalla.tipo, &TIPOS.map(|(nombre, _)| nombre));
 
-        let barra = fila(8);
-        barra.append(&pantalla.busqueda);
-        for d in [&pantalla.periodo, &pantalla.tipo, &pantalla.categoria, &pantalla.cuenta] {
-            barra.append(d);
+        let vistas = gtk::Stack::builder().hexpand(true).build();
+        vistas.add_named(&pantalla.lista(app), Some("dia"));
+        vistas.add_named(&pantalla.tabla(app), Some("tabla"));
+
+        let costado = columna(12);
+        costado.set_width_request(310);
+        // Que no contagie el de sus partes: el lugar es para la lista.
+        costado.set_hexpand(false);
+        costado.append(&pantalla.busqueda);
+        costado.append(&pantalla.tipo);
+        let filtrar = {
             let (app, debil) = (Rc::downgrade(app), Rc::downgrade(&pantalla));
-            d.connect_selected_notify(move |_| {
+            move || {
                 if let (Some(app), Some(pantalla)) = (app.upgrade(), debil.upgrade()) {
                     pantalla.filtrar(&app);
                 }
-            });
-        }
-        let (de_app, debil) = (Rc::downgrade(app), Rc::downgrade(&pantalla));
-        pantalla.busqueda.connect_search_changed(move |_| {
-            if let (Some(app), Some(pantalla)) = (de_app.upgrade(), debil.upgrade()) {
-                pantalla.filtrar(&app);
             }
+        };
+        let de_tipo = filtrar.clone();
+        pantalla.tipo.connect_active_notify(move |_| de_tipo());
+        for d in [&pantalla.periodo, &pantalla.cuenta, &pantalla.categoria] {
+            costado.append(d);
+            let filtrar = filtrar.clone();
+            d.connect_selected_notify(move |_| filtrar());
+        }
+        pantalla.busqueda.connect_search_changed(move |_| filtrar());
+        costado.append(&pantalla.totales);
+
+        let abajo = fila(8);
+        let de_vistas = vistas.clone();
+        let vista = opciones(&[("dia", "Por día"), ("tabla", "Tabla")], "dia", move |nombre| {
+            de_vistas.set_visible_child_name(nombre)
         });
-        let limpiar =
-            gtk::Button::builder().icon_name("edit-clear-all-symbolic").tooltip_text("Limpiar filtros").css_classes(["flat"]).build();
+        vista.set_hexpand(true);
+        vista.set_halign(gtk::Align::Start);
+        abajo.append(&vista);
+        let limpiar = gtk::Button::builder().label("Limpiar filtros").css_classes(["flat", "enlace"]).build();
         let (de_app, debil) = (Rc::downgrade(app), Rc::downgrade(&pantalla));
         limpiar.connect_clicked(move |_| {
             if let (Some(app), Some(pantalla)) = (de_app.upgrade(), debil.upgrade()) {
                 pantalla.elegir(&app, &Eleccion::default());
             }
         });
-        barra.append(&limpiar);
-        pantalla.raiz.append(&barra);
-        pantalla.raiz.append(&pantalla.tabla(app));
-        pantalla.raiz.append(&pantalla.pie);
+        abajo.append(&limpiar);
+        costado.append(&abajo);
+
+        pantalla.raiz.append(&vistas);
+        pantalla.raiz.append(&costado);
         pantalla
+    }
+
+    fn lista(&self, app: &Rc<App>) -> gtk::Widget {
+        let fabrica = gtk::SignalListItemFactory::new();
+        let app = Rc::downgrade(app);
+        fabrica.connect_bind(move |_, item| {
+            let item = item.downcast_ref::<gtk::ListItem>().expect("es una fila");
+            let (Some(app), Some(objeto)) = (app.upgrade(), item.item().and_downcast::<BoxedAnyObject>()) else { return };
+            item.set_activatable(false);
+            let caja = match &*objeto.borrow::<Renglon>() {
+                Renglon::Dia { dia, gastado } => {
+                    let caja = fila(8);
+                    caja.add_css_class("dia");
+                    let nombre = texto(&dia_largo(*dia).to_uppercase(), &["chico", "suave"]);
+                    nombre.set_hexpand(true);
+                    caja.append(&nombre);
+                    if *gastado > 0 {
+                        caja.append(&texto(&format!("−{}", app.plata(*gastado, Moneda::Pesos)), &["numero", "suave"]));
+                    }
+                    caja
+                }
+                Renglon::Uno { movimiento, primero, ultimo } => {
+                    // Cada fila dibuja su pedazo de tarjeta: la lista sólo crea las que se ven.
+                    let caja = columna(0);
+                    caja.add_css_class("pedazo");
+                    for (es, clase) in [(primero, "arriba"), (ultimo, "abajo")] {
+                        if *es {
+                            caja.add_css_class(clase);
+                        }
+                    }
+                    caja.append(&renglon_movimiento(&app, &app.datos(), movimiento, false, *primero));
+                    caja
+                }
+            };
+            item.set_child(Some(&caja));
+        });
+        fabrica.connect_unbind(|_, item| {
+            item.downcast_ref::<gtk::ListItem>().expect("es una fila").set_child(None::<&gtk::Widget>);
+        });
+        let vista = gtk::ListView::new(Some(gtk::NoSelection::new(Some(self.por_dia.clone()))), Some(fabrica));
+        vista.add_css_class("por-dia");
+        gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).vexpand(true).child(&vista).build().upcast()
     }
 
     fn tabla(&self, app: &Rc<App>) -> gtk::Widget {
@@ -139,7 +210,7 @@ impl Pantalla {
                     let monto = app.plata(m.amount, m.currency);
                     match m.tipo {
                         Tipo::Income => (format!("+{monto}"), "verde"),
-                        Tipo::Expense => (format!("-{monto}"), ""),
+                        Tipo::Expense => (format!("−{monto}"), ""),
                         Tipo::Transfer => (monto, "suave"),
                     }
                 },
@@ -243,7 +314,7 @@ impl Pantalla {
     pub fn elegir(&self, app: &App, eleccion: &Eleccion) {
         self.quieta.set(true);
         self.busqueda.set_text("");
-        self.tipo.set_selected(0);
+        self.tipo.set_active(0);
         self.periodo.set_selected(0);
         self.marcar(eleccion.cuenta.as_deref(), eleccion.categoria.as_deref(), eleccion.mes);
         self.quieta.set(false);
@@ -295,7 +366,7 @@ impl Pantalla {
         let (desde, hasta) = self.fechas();
         let elegidos = datos.filtrar(&Filtro {
             texto: self.busqueda.text().into(),
-            tipo: TIPOS.get(self.tipo.selected() as usize).and_then(|(_, t)| *t),
+            tipo: TIPOS.get(self.tipo.active() as usize).and_then(|(_, t)| *t),
             cuenta: self.cuenta_elegida(),
             categoria: self.categoria_elegida(),
             desde,
@@ -313,27 +384,56 @@ impl Pantalla {
             })
             .collect();
         self.filas.splice(0, self.filas.n_items(), &filas);
-        self.pie.set_label(&totales(app, &elegidos, self.categoria_elegida().as_deref() == Some("Inversiones")));
-    }
-}
 
-/// Cuántos son, y cuánto entró y salió en cada moneda. Las transferencias no son ni una cosa ni la otra.
-fn totales(app: &App, elegidos: &[&Movimiento], ver_inversiones: bool) -> String {
-    let cuantos = elegidos.len();
-    let mut partes = vec![if cuantos == 1 { "1 movimiento".into() } else { format!("{cuantos} movimientos") }];
-    for moneda in [Moneda::Pesos, Moneda::Dolares] {
-        let suma = |tipo: Tipo| -> i64 {
-            elegidos
-                .iter()
-                .filter(|m| m.currency == moneda && m.tipo == tipo && (ver_inversiones || !m.es_inversion()))
-                .map(|m| m.amount)
-                .sum()
+        let mut renglones: Vec<BoxedAnyObject> = Vec::with_capacity(elegidos.len() + 32);
+        for grupo in elegidos.chunk_by(|a, b| dia(a.occurred_at) == dia(b.occurred_at)) {
+            let gastado = grupo.iter().filter(|m| m.es_gasto()).map(|m| datos.a_pesos(m.amount, m.currency)).sum();
+            renglones.push(BoxedAnyObject::new(Renglon::Dia { dia: dia(grupo[0].occurred_at), gastado }));
+            for (i, m) in grupo.iter().enumerate() {
+                renglones.push(BoxedAnyObject::new(Renglon::Uno {
+                    movimiento: (*m).clone(),
+                    primero: i == 0,
+                    ultimo: i + 1 == grupo.len(),
+                }));
+            }
+        }
+        self.por_dia.splice(0, self.por_dia.n_items(), &renglones);
+        self.sumar(app, &elegidos);
+    }
+
+    /// Cuántos son, y cuánto entró y salió en cada moneda. Las transferencias no son ni una cosa ni la otra.
+    fn sumar(&self, app: &App, elegidos: &[&Movimiento]) {
+        while let Some(hijo) = self.totales.first_child() {
+            self.totales.remove(&hijo);
+        }
+        let cuantos = match elegidos.len() {
+            0 => "Nada con esos filtros".into(),
+            1 => "1 movimiento".into(),
+            n => format!("{n} movimientos"),
         };
-        for (nombre, monto) in [("entró", suma(Tipo::Income)), ("salió", suma(Tipo::Expense))] {
-            if monto > 0 {
-                partes.push(format!("{nombre} {}", app.plata(monto, moneda)));
+        self.totales.append(&texto(&cuantos, &["fuerte"]));
+        let ver_inversiones = self.categoria_elegida().as_deref() == Some("Inversiones");
+        for moneda in [Moneda::Pesos, Moneda::Dolares] {
+            let suma = |tipo: Tipo| -> Centavos {
+                elegidos
+                    .iter()
+                    .filter(|m| m.currency == moneda && m.tipo == tipo && (ver_inversiones || !m.es_inversion()))
+                    .map(|m| m.amount)
+                    .sum()
+            };
+            let (entro, salio) = (suma(Tipo::Income), suma(Tipo::Expense));
+            if entro == 0 && salio == 0 {
+                continue;
+            }
+            self.totales.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+            for (nombre, monto) in [("Entró", entro), ("Salió", salio), ("Neto", entro - salio)] {
+                let linea = fila(8);
+                let etiqueta = texto(nombre, &["chico", "suave"]);
+                etiqueta.set_hexpand(true);
+                linea.append(&etiqueta);
+                linea.append(&texto(&app.plata(monto, moneda), &["numero"]));
+                self.totales.append(&linea);
             }
         }
     }
-    partes.join(" · ")
 }

@@ -1,0 +1,13 @@
+{"type":"object","additionalProperties":false,"required":["resumen","planes"],"properties":{
+"resumen":{"type":"string","description":"Dos o tres frases: cómo está la cartera y qué es lo más importante"},
+"planes":{"type":"array","maxItems":12,"items":{"type":"object","additionalProperties":false,
+"required":["simbolo","accion","precio","entrada_max","stop","objetivo","monto_usd","tesis","invalida","riesgos","confianza"],
+"properties":{
+"simbolo":{"type":"string","pattern":"^[A-Z][A-Z0-9.-]{0,14}$"},
+"accion":{"enum":["comprar","vender","mantener","esperar"]},
+"precio":{"type":"number","description":"Último precio consultado, en dólares"},
+"entrada_max":{"type":["number","null"]},
+"stop":{"type":"number"},"objetivo":{"type":"number"},
+"monto_usd":{"type":"number","description":"0 si no hay que operar"},
+"tesis":{"type":"string"},"invalida":{"type":"string"},"riesgos":{"type":"string"},
+"confianza":{"enum":["baja","media","alta"]}}}}}}

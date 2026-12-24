@@ -61,6 +61,8 @@ pub struct Nube {
     supabase: String,
     web: String,
     pase: Mutex<Option<Pase>>,
+    /// La sesión guardada sirve una sola vez: dos pedidos juntos no pueden usarla a la par.
+    turno: Mutex<()>,
 }
 
 impl Nube {
@@ -79,7 +81,7 @@ impl Nube {
             .http_status_as_error(false)
             .build()
             .into();
-        Self { agente, supabase, web, pase: Mutex::new(None) }
+        Self { agente, supabase, web, pase: Mutex::new(None), turno: Mutex::new(()) }
     }
 
     /// Al bloquear: el pase abre la nube por una hora.
@@ -116,6 +118,7 @@ impl Nube {
     }
 
     fn token(&self, boveda: &Boveda, abierta: &Mutex<Abierta>) -> Result<String, Falla> {
+        let _turno = self.turno.lock().unwrap();
         if let Some(pase) = &*self.pase.lock().unwrap()
             && Instant::now() < pase.vence
         {
@@ -126,8 +129,8 @@ impl Nube {
         Ok(self.pase.lock().unwrap().as_ref().expect("recién guardado").token.clone())
     }
 
-    /// Baja todo. No llamar dos a la vez: las dos gastarían la misma sesión.
-    pub fn bajar(&self, boveda: &Boveda, abierta: &Mutex<Abierta>) -> Result<Bajada, Falla> {
+    /// Baja todo, y los precios de lo operado más los de `seguidos`.
+    pub fn bajar(&self, seguidos: &[String], boveda: &Boveda, abierta: &Mutex<Abierta>) -> Result<Bajada, Falla> {
         let token = self.token(boveda, abierta)?;
         let mut tablas = HashMap::new();
         for tabla in TABLAS {
@@ -140,7 +143,8 @@ impl Nube {
                 filas => tablas.insert(tabla, filas?),
             };
         }
-        let simbolos: BTreeSet<&str> = tablas["stock_trades"].iter().filter_map(|f| f["symbol"].as_str()).collect();
+        let operados = tablas["stock_trades"].iter().filter_map(|f| f["symbol"].as_str());
+        let simbolos: BTreeSet<&str> = operados.chain(seguidos.iter().map(String::as_str)).collect();
         // Un precio viejo es mejor que quedarse sin los movimientos.
         let precios = self.precios(&simbolos, &token).ok();
         Ok(Bajada { tablas, precios })
@@ -176,6 +180,29 @@ impl Nube {
         }
     }
 
+    /// Suma los niveles al radar de la web, que revisa cada 5 minutos con la laptop apagada.
+    pub fn vigilar(&self, nivel: &Nivel, boveda: &Boveda, abierta: &Mutex<Abierta>) -> Result<(), Falla> {
+        let token = self.token(boveda, abierta)?;
+        let url = format!("{}/api/market", self.web);
+        let permiso = format!("Bearer {token}");
+        let mut respuesta = self.agente.get(&url).header("Authorization", &permiso).call()?;
+        if respuesta.status() != 200 {
+            return Err(anyhow!("el radar contestó {}", respuesta.status()).into());
+        }
+        let actual: Value = respuesta.body_mut().read_json()?;
+        let ajustes = sumar_nivel(&actual, nivel)?;
+        let mut respuesta = self
+            .agente
+            .post(&url)
+            .header("Authorization", &permiso)
+            .send_json(json!({"action": "save", "settings": ajustes}))?;
+        if respuesta.status() != 200 {
+            let motivo: Value = respuesta.body_mut().read_json().unwrap_or_default();
+            return Err(anyhow!("{}", motivo["error"].as_str().unwrap_or("El radar no guardó los niveles.")).into());
+        }
+        Ok(())
+    }
+
     fn precios(&self, simbolos: &BTreeSet<&str>, token: &str) -> Result<HashMap<String, f64>> {
         #[derive(Deserialize)]
         struct Cotizacion {
@@ -198,6 +225,33 @@ impl Nube {
         }
         Ok(precios)
     }
+}
+
+pub struct Nivel {
+    pub simbolo: String,
+    pub stop: f64,
+    pub objetivo: f64,
+}
+
+/// La configuración del radar con este nivel puesto, sin tocar los demás.
+fn sumar_nivel(actual: &Value, nivel: &Nivel) -> Result<Value> {
+    let ajustes = &actual["settings"];
+    let mut reglas = ajustes["rules"].as_array().cloned().unwrap_or_default();
+    let lleno = reglas.len() >= 10;
+    match reglas.iter_mut().find(|r| r["symbol"] == nivel.simbolo.as_str()) {
+        Some(regla) => {
+            regla["stop"] = json!(nivel.stop);
+            regla["target"] = json!(nivel.objetivo);
+        }
+        None if lleno => bail!("El radar ya vigila 10 acciones. Sacá una desde la web."),
+        // El 5% de caída diaria es lo que propone la web.
+        None => reglas.push(
+            json!({"symbol": nivel.simbolo, "stop": nivel.stop, "target": nivel.objetivo, "dropPercent": 5}),
+        ),
+    }
+    // Si ya estaba encendido se respeta el canal elegido; si no, va con Telegram de respaldo.
+    let telegram = if ajustes["enabled"] == true { &ajustes["telegram"] } else { &actual["telegramAvailable"] };
+    Ok(json!({"enabled": true, "telegram": telegram == true, "rules": reglas}))
 }
 
 #[cfg(test)]
@@ -271,12 +325,12 @@ mod tests {
         let (_c, boveda, abierta) = preparar();
         let nube = Nube::en(url.clone(), url.clone());
         nube.entrar("a@b", "clave", &boveda, &abierta).unwrap();
-        let bajada = nube.bajar(&boveda, &abierta).unwrap();
+        let bajada = nube.bajar(&[], &boveda, &abierta).unwrap();
         assert_eq!(bajada.tablas["transactions"].len(), 700);
         assert_eq!(bajada.precios.unwrap()["INTC"], 57.9);
 
         // Al abrir otra vez sólo queda la sesión guardada.
-        Nube::en(url.clone(), url).bajar(&boveda, &abierta).unwrap();
+        Nube::en(url.clone(), url).bajar(&[], &boveda, &abierta).unwrap();
         let Intento::Bien(otra) = boveda.abrir("280491", &[7; 32]).unwrap() else { panic!() };
         assert_eq!(otra.secretos.refresco.as_deref(), Some("dos"));
     }
@@ -284,12 +338,32 @@ mod tests {
     #[test]
     fn distingue_sin_internet_de_sesion_vencida() {
         let (_c, boveda, abierta) = preparar();
-        let bajar = |url: String| Nube::en(url.clone(), url).bajar(&boveda, &abierta).err().unwrap();
+        let bajar = |url: String| Nube::en(url.clone(), url).bajar(&[], &boveda, &abierta).err().unwrap();
         assert!(matches!(bajar("http://127.0.0.1:1".into()), Falla::Sesion), "nunca entró");
         abierta.lock().unwrap().secretos.refresco = Some("viejo".into());
         assert!(matches!(bajar("http://127.0.0.1:1".into()), Falla::SinConexion));
         assert!(matches!(bajar(servidor(|_, _| (400, "{}".into()))), Falla::Sesion));
         assert!(matches!(bajar(servidor(|_, _| (503, "".into()))), Falla::SinConexion));
         assert_eq!(abierta.lock().unwrap().secretos.refresco.as_deref(), Some("viejo"), "no la pierde");
+    }
+
+    #[test]
+    fn el_radar_conserva_lo_que_ya_vigilaba() {
+        let nivel = Nivel { simbolo: "INTC".into(), stop: 50.0, objetivo: 70.0 };
+        let apagado = json!({"telegramAvailable": true, "settings": {"enabled": false, "telegram": false, "rules": []}});
+        let nuevo = sumar_nivel(&apagado, &nivel).unwrap();
+        assert_eq!(nuevo["telegram"], true);
+        assert_eq!(nuevo["rules"][0], json!({"symbol": "INTC", "stop": 50.0, "target": 70.0, "dropPercent": 5}));
+
+        let regla = |s: &str| json!({"symbol": s, "stop": 1, "target": null, "dropPercent": 9});
+        let prendido = json!({"telegramAvailable": true,
+            "settings": {"enabled": true, "telegram": false, "rules": [regla("NVDA"), regla("INTC")]}});
+        let nuevo = sumar_nivel(&prendido, &nivel).unwrap();
+        assert_eq!(nuevo["telegram"], false);
+        assert_eq!(nuevo["rules"][0], regla("NVDA"));
+        assert_eq!(nuevo["rules"][1], json!({"symbol": "INTC", "stop": 50.0, "target": 70.0, "dropPercent": 9}));
+
+        let lleno: Vec<_> = (0..10).map(|i| regla(&format!("A{i}"))).collect();
+        assert!(sumar_nivel(&json!({"settings": {"enabled": true, "rules": lleno}}), &nivel).is_err());
     }
 }

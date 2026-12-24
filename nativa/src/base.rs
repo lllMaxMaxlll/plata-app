@@ -3,6 +3,7 @@
 //! Cada fila se guarda como llegó, en JSON: una columna nueva en la nube no
 //! obliga a migrar acá. Son cientos de filas, y las cuentas se hacen en memoria.
 
+use crate::planes::Plan;
 use crate::plata::Datos;
 use anyhow::{Context, Result};
 use chrono::{DateTime, Utc};
@@ -58,6 +59,7 @@ impl Base {
                 "create table if not exists filas(
                    tabla text not null, orden integer not null, json text not null, primary key (tabla, orden)
                  ) without rowid;
+                 create table if not exists planes(creado text primary key, json text not null) without rowid;
                  create table if not exists sueltos(clave text primary key, valor text not null) without rowid;",
             )
             .context("no pude abrir los datos locales")?;
@@ -84,6 +86,21 @@ impl Base {
         }
         cambio.commit()?;
         Ok(())
+    }
+
+    pub fn guardar_plan(&self, plan: &Plan) -> Result<()> {
+        self.conexion.execute(
+            "insert or replace into planes values (?1, ?2)",
+            params![plan.creado.to_rfc3339(), serde_json::to_string(plan)?],
+        )?;
+        Ok(())
+    }
+
+    /// Del más nuevo al más viejo.
+    pub fn planes(&self) -> Result<Vec<Plan>> {
+        let mut consulta = self.conexion.prepare_cached("select json from planes order by creado desc")?;
+        let textos = consulta.query_map([], |f| f.get::<_, String>(0))?.collect::<rusqlite::Result<Vec<_>>>()?;
+        textos.iter().map(|t| serde_json::from_str(t).context("no entiendo un plan guardado")).collect()
     }
 
     pub fn leer(&self) -> Result<Datos> {

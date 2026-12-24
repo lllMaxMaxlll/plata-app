@@ -5,7 +5,7 @@
 
 use chrono::{DateTime, Datelike, Days, Local, Months, NaiveDate, Utc};
 use serde::{Deserialize, Deserializer};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
 
@@ -44,6 +44,8 @@ pub enum Tipo {
 pub struct Cuenta {
     pub id: String,
     pub name: String,
+    #[serde(default)]
+    pub kind: String,
     pub currency: Moneda,
     #[serde(deserialize_with = "centavos")]
     pub initial_balance: Centavos,
@@ -79,6 +81,8 @@ pub struct Categoria {
 #[derive(Clone, Debug, Deserialize)]
 pub struct Vencimiento {
     pub title: String,
+    #[serde(default)]
+    pub category: String,
     #[serde(deserialize_with = "centavos")]
     pub amount: Centavos,
     pub currency: Moneda,
@@ -89,6 +93,7 @@ pub struct Vencimiento {
 #[derive(Clone, Debug, Deserialize)]
 pub struct Operacion {
     pub symbol: String,
+    pub account_id: Option<String>,
     pub side: String,
     pub shares: f64,
     pub price: f64,
@@ -98,7 +103,37 @@ pub struct Operacion {
 #[derive(Clone, Debug, Deserialize)]
 pub struct Ajustes {
     pub exchange_rate: f64,
+    /// Las cotizaciones por tipo de dólar.
+    #[serde(default)]
+    pub rates: Option<HashMap<String, serde_json::Value>>,
     pub updated_at: Option<DateTime<Utc>>,
+}
+
+#[derive(Debug, PartialEq)]
+pub struct Tenencia {
+    pub simbolo: String,
+    pub cantidad: f64,
+    pub costo: Centavos,
+    pub vale: Centavos,
+}
+
+#[derive(Debug, PartialEq)]
+pub struct Cartera {
+    /// De la que más vale a la que menos.
+    pub tenencias: Vec<Tenencia>,
+    /// Por acción, lo que dejaron las ventas.
+    pub ventas: Vec<(String, Centavos)>,
+    pub dividendos: Centavos,
+    /// Lo que habría cobrado ARQ. Es una estimación: la app no las registra.
+    pub comisiones: Centavos,
+}
+
+/// Desde este día ARQ cobra en el plan Standard (correo del 19/6/2026).
+const COMISION_DESDE: NaiveDate = NaiveDate::from_ymd_opt(2026, 7, 20).expect("fecha válida");
+
+/// 0,2% con un mínimo de US$1, al comprar y al vender.
+pub fn comision(monto: Centavos) -> Centavos {
+    if monto <= 0 { 0 } else { (monto / 500).max(100) }
 }
 
 #[derive(Clone, Debug, Default)]
@@ -244,29 +279,66 @@ impl Datos {
         })
     }
 
-    /// Lo que vale la cartera, en centavos de dólar. Sin precio, al costo promedio.
-    pub fn acciones(&self) -> Centavos {
+    /// Lo que queda de cada acción y lo que dejaron las ventas, a costo promedio como la web.
+    pub fn cartera(&self) -> Cartera {
         let mut operaciones: Vec<_> = self.operaciones.iter().collect();
         operaciones.sort_by_key(|o| o.occurred_at);
-        let mut tenencias: HashMap<&str, (f64, f64)> = HashMap::new();
+        let mut posiciones: BTreeMap<&str, (f64, f64)> = BTreeMap::new();
+        let mut resultados: BTreeMap<&str, f64> = BTreeMap::new();
+        let mut comisiones = 0;
         for o in operaciones {
-            let (cantidad, costo) = tenencias.entry(&o.symbol).or_default();
+            if dia(o.occurred_at) >= COMISION_DESDE {
+                comisiones += comision(a_centavos(o.shares * o.price));
+            }
+            let (cantidad, costo) = posiciones.entry(&o.symbol).or_default();
             if o.side == "buy" {
                 *cantidad += o.shares;
                 *costo += o.shares * o.price;
             } else if *cantidad > 0.0 {
-                let queda = (*cantidad - o.shares).max(0.0);
-                *costo *= queda / *cantidad;
-                *cantidad = queda;
+                let vendidas = o.shares.min(*cantidad);
+                let costaron = *costo * (vendidas / *cantidad);
+                *resultados.entry(&o.symbol).or_default() += vendidas * o.price - costaron;
+                *cantidad -= vendidas;
+                *costo -= costaron;
             }
         }
-        tenencias
+        let mut tenencias: Vec<Tenencia> = posiciones
             .into_iter()
             // La base guarda 8 decimales; menos que eso es resto de la resta.
             .filter(|(_, (cantidad, _))| *cantidad >= 5e-9)
             .map(|(simbolo, (cantidad, costo))| {
-                a_centavos(self.precios.get(simbolo).map_or(costo, |precio| cantidad * precio))
+                let precio = self.precios.get(simbolo).copied();
+                Tenencia {
+                    simbolo: simbolo.to_string(),
+                    cantidad,
+                    costo: a_centavos(costo),
+                    // Sin precio, lo que costó.
+                    vale: a_centavos(precio.map_or(costo, |p| cantidad * p)),
+                }
             })
+            .collect();
+        tenencias.sort_by_key(|t| -t.vale);
+        let dividendos = self
+            .movimientos
+            .iter()
+            .filter(|m| m.category == "Inversiones" && m.currency == Moneda::Dolares && m.es_ingreso())
+            .map(|m| m.amount)
+            .sum();
+        let ventas = resultados.into_iter().map(|(s, r)| (s.to_string(), a_centavos(r))).collect();
+        Cartera { tenencias, ventas, dividendos, comisiones }
+    }
+
+    /// Lo que valen las acciones, en centavos de dólar.
+    pub fn acciones(&self) -> Centavos {
+        self.cartera().tenencias.iter().map(|t| t.vale).sum()
+    }
+
+    /// Los dólares disponibles en las cuentas con las que se opera.
+    pub fn para_invertir(&self) -> Centavos {
+        self.cuentas
+            .iter()
+            .filter(|c| self.operaciones.iter().any(|o| o.account_id.as_ref() == Some(&c.id)))
+            .map(|c| self.saldo(c))
             .sum()
     }
 
@@ -321,7 +393,7 @@ impl Datos {
         self.movimientos.iter().filter(move |m| Mes::de(dia(m.occurred_at)) == mes)
     }
 
-    fn por_categoria(&self, mes: Mes) -> HashMap<&str, Centavos> {
+    pub fn por_categoria(&self, mes: Mes) -> HashMap<&str, Centavos> {
         let mut suma = HashMap::new();
         for m in self.del_mes(mes).filter(|m| m.es_gasto()) {
             *suma.entry(m.category.trim()).or_default() += self.en_pesos(m);
@@ -412,7 +484,7 @@ impl Datos {
     }
 }
 
-const PALETA: [&str; 16] = [
+pub const PALETA: [&str; 16] = [
     "#8cc4e6", "#b9a3e3", "#ffc08a", "#8fd3b6", "#f2a3c0", "#e8c547", "#5fb3b5", "#cf9070", "#8f9fe8", "#aeb95f",
     "#cc8ac6", "#cfc2a4", "#9db0bd", "#4f9d84", "#83bd80", "#b39c8c",
 ];
@@ -554,6 +626,7 @@ pub mod tests {
     fn acciones_al_precio_o_al_costo() {
         let op = |s: &str, lado: &str, n: f64, p: f64, d: u32| Operacion {
             symbol: s.into(),
+            account_id: None,
             side: lado.into(),
             shares: n,
             price: p,
@@ -572,6 +645,10 @@ pub mod tests {
             ..Default::default()
         };
         assert_eq!(datos.acciones(), 1200 + 500);
+        let cartera = datos.cartera();
+        assert_eq!(cartera.ventas, [("A".to_string(), 2000), ("C".to_string(), 0)]);
+        assert_eq!(cartera.comisiones, 0, "en enero ARQ todavía no cobraba");
+        assert_eq!([comision(0), comision(10_000), comision(100_000)], [0, 100, 200]);
     }
 
     #[test]

@@ -9,16 +9,7 @@ fn portada(formulario: &gtk::Box, pie: Option<&gtk::Widget>) -> gtk::Widget {
     let caja = columna(6);
     caja.set_valign(gtk::Align::Center);
     caja.set_margin_bottom(32);
-    let svg: &'static [u8] = if super::estilo::oscuro() {
-        include_bytes!("../../recursos/moneda-oscura.svg")
-    } else {
-        include_bytes!("../../recursos/moneda.svg")
-    };
-    let moneda = gtk::Image::builder().pixel_size(88).build();
-    if let Ok(figura) = gtk::gdk::Texture::from_bytes(&gtk::glib::Bytes::from_static(svg)) {
-        moneda.set_paintable(Some(&figura));
-    }
-    caja.append(&moneda);
+    caja.append(&super::piezas::moneda(88));
     for (contenido, clase) in [("EN MANO", "marca"), ("Tu plata, en claro.", "fuerte")] {
         let etiqueta = texto(contenido, &[clase]);
         etiqueta.set_xalign(0.5);

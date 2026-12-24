@@ -18,7 +18,11 @@ pub fn aplicar() {
     gtk::style_context_add_provider_for_display(&pantalla, &hoja, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
     let pintar = move |tema: &adw::StyleManager| {
         let colores = if tema.is_dark() { OSCURO } else { CLARO };
-        hoja.load_from_string(&format!(":root {{{colores}{ADWAITA}}}\n{}", include_str!("../estilo.css")));
+        hoja.load_from_string(&format!(
+            ":root {{{colores}{ADWAITA}}}\n{}{}",
+            super::iconos::hoja(),
+            include_str!("../estilo.css")
+        ));
     };
     let tema = adw::StyleManager::default();
     pintar(&tema);

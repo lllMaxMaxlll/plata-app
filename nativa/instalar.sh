@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Compila EN MANO nativa y la instala para este usuario, con su ícono en el menú.
+# Compila EN MANO y la instala para este usuario, con su ícono en el menú.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -22,7 +22,7 @@ mkdir -p "$datos/applications"
 cat > "$datos/applications/$id.desktop" <<FIN
 [Desktop Entry]
 Type=Application
-Name=EN MANO nativa
+Name=EN MANO
 Comment=Tu plata, en claro, con o sin internet
 Exec=$HOME/.local/bin/en-mano-nativa
 Icon=$id
@@ -31,4 +31,14 @@ StartupWMClass=$id
 FIN
 update-desktop-database "$datos/applications" 2>/dev/null || true
 
-echo "Listo: buscá EN MANO nativa en el menú."
+# Para los planes de acciones. Versión fija: lee la web y corre código de terceros.
+if command -v uv >/dev/null; then
+  uv tool install --quiet 'vibe-trading-ai==0.1.21' --python 3.13
+else
+  echo "sin uv no se instala Vibe-Trading: todo anda menos armar planes" >&2
+fi
+for programa in claude bwrap; do
+  command -v "$programa" >/dev/null || echo "falta $programa: hace falta para armar planes" >&2
+done
+
+echo "Listo: buscá EN MANO en el menú."

@@ -1,17 +1,22 @@
 //! La ventana y lo que comparten las pantallas.
 
 mod acceso;
+mod acciones;
+mod carga;
 mod cuentas;
 mod estilo;
 mod gastos;
+mod hoy;
+mod iconos;
 mod movimientos;
 mod piezas;
-mod resumen;
+mod planes;
 
 use crate::base::{self, Base};
 use crate::bloqueo::Uso;
 use crate::boveda::{Abierta, Boveda, Intento, validar};
-use crate::nube::{Falla, Nube};
+use crate::nube::{Falla, Nivel, Nube};
+use crate::planes::{Plan, Propuesta};
 use crate::plata::{Centavos, Datos, Mes, Moneda, escribir};
 use adw::prelude::*;
 use anyhow::{Context, Result};
@@ -20,7 +25,7 @@ use gtk::{gio, glib};
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 use std::rc::Rc;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -42,19 +47,37 @@ pub enum Destino {
 }
 
 /// En el orden de la barra lateral.
-const SECCIONES: [(&str, &str, &str); 4] = [
-    ("resumen", "Resumen", "go-home-symbolic"),
-    ("movimientos", "Movimientos", "view-list-symbolic"),
-    ("gastos", "En qué se va", "x-office-spreadsheet-symbolic"),
-    ("cuentas", "Cuentas", "auth-smartcard-symbolic"),
+const SECCIONES: [(&str, &str); 6] = [
+    ("Hoy", "go-home-symbolic"),
+    ("Movimientos", "view-list-symbolic"),
+    ("Cuentas", "auth-smartcard-symbolic"),
+    ("En qué se va", "power-profile-balanced-symbolic"),
+    ("Acciones", "network-cellular-signal-excellent-symbolic"),
+    ("Planes", "starred-symbolic"),
 ];
+const HOY: usize = 0;
+const MOVIMIENTOS: usize = 1;
+const CUENTAS: usize = 2;
+const GASTOS: usize = 3;
+const ACCIONES: usize = 4;
+const PLANES: usize = 5;
+
+/// Un plan que Claude está armando.
+pub struct EnCurso {
+    /// Qué está haciendo. No se muestra: cada pantalla que se arma copia su texto.
+    pub paso: gtk::Label,
+    pub cancelar: Arc<AtomicBool>,
+}
 
 struct Principal {
     raiz: gtk::Widget,
     navegacion: gtk::ListBox,
     /// Una por sección; las que no son Movimientos se rehacen con cada cambio.
-    marcos: [adw::Bin; 4],
+    marcos: [adw::Bin; SECCIONES.len()],
     movimientos: Rc<movimientos::Pantalla>,
+    pesos: gtk::Label,
+    dolares: gtk::Label,
+    avisos: adw::ToastOverlay,
     estado: gtk::Label,
     girador: gtk::Spinner,
     entrar: gtk::Button,
@@ -71,6 +94,11 @@ pub struct App {
     abierta: RefCell<Option<Arc<Mutex<Abierta>>>>,
     datos: RefCell<Rc<Datos>>,
     mes: Cell<Mes>,
+    /// Cuántos meses muestra el gráfico.
+    pub meses: Cell<i32>,
+    pub planes: RefCell<Vec<Plan>>,
+    pub plan_en_curso: RefCell<Option<EnCurso>>,
+    pub plan_error: RefCell<Option<String>>,
     sincronizando: Cell<bool>,
     falla: RefCell<Option<Falla>>,
     principal: RefCell<Option<Principal>>,
@@ -117,6 +145,10 @@ impl App {
             abierta: RefCell::new(None),
             datos: Default::default(),
             mes: Cell::new(Mes::de(Local::now().date_naive())),
+            meses: Cell::new(6),
+            planes: Default::default(),
+            plan_en_curso: Default::default(),
+            plan_error: Default::default(),
             sincronizando: Cell::new(false),
             falla: RefCell::new(None),
             principal: RefCell::new(None),
@@ -145,6 +177,13 @@ impl App {
             glib::ControlFlow::Continue
         });
 
+        // Los íconos y gráficos llevan los colores del tema dibujados.
+        let de_app = Rc::downgrade(&app);
+        adw::StyleManager::default().connect_dark_notify(move |_| {
+            if let Some(app) = de_app.upgrade() {
+                app.pintar();
+            }
+        });
         app.atajos();
         app.pedir_acceso();
         app.ventana.present();
@@ -174,7 +213,7 @@ impl App {
         poner(
             "<Control>f",
             Box::new(|app| {
-                app.seccion(1);
+                app.seccion(MOVIMIENTOS);
                 if let Some(p) = &*app.principal.borrow() {
                     p.movimientos.busqueda.grab_focus();
                 }
@@ -244,7 +283,9 @@ impl App {
     }
 
     fn abierta_con(self: &Rc<Self>, abierta: Abierta) -> Result<()> {
-        let datos = Base::abrir(&self.carpeta, &abierta.secretos.clave_base)?.leer()?;
+        let base = Base::abrir(&self.carpeta, &abierta.secretos.clave_base)?;
+        let datos = base.leer()?;
+        self.planes.replace(base.planes()?);
         let con_sesion = abierta.secretos.refresco.is_some();
         let hay_datos = datos.sincronizado.is_some();
         self.datos.replace(Rc::new(datos));
@@ -285,6 +326,8 @@ impl App {
         self.nube.olvidar();
         self.principal.replace(None);
         self.datos.replace(Default::default());
+        self.planes.take();
+        self.plan_error.take();
         for dialogo in self.ventana.dialogs().iter::<adw::Dialog>().flatten() {
             dialogo.force_close();
         }
@@ -305,12 +348,13 @@ impl App {
             return;
         }
         self.pintar_estado();
+        let seguidos = self.seguidos();
         let (nube, boveda, carpeta) = (self.nube.clone(), self.boveda.clone(), self.carpeta.clone());
         let app = self.clone();
         glib::spawn_future_local(async move {
             let esta = abierta.clone();
             let resultado = aparte(move || -> Result<Datos, Falla> {
-                let bajada = nube.bajar(&boveda, &abierta)?;
+                let bajada = nube.bajar(&seguidos, &boveda, &abierta)?;
                 // Si mientras tanto se borró todo, no volver a crearlo.
                 if !boveda.existe() {
                     return Err(anyhow::anyhow!("se borraron los datos de esta laptop").into());
@@ -343,6 +387,94 @@ impl App {
         });
     }
 
+    // --- Planes ------------------------------------------------------------------
+
+    /// Los símbolos que hacen falta para ver cómo salieron los planes.
+    fn seguidos(&self) -> Vec<String> {
+        let planes = self.planes.borrow();
+        let mut lista: Vec<String> = planes.iter().flat_map(|p| &p.planes).map(|p| p.simbolo.clone()).collect();
+        lista.push("SPY".into());
+        lista
+    }
+
+    pub fn pedir_plan(self: &Rc<Self>) {
+        let Some(abierta) = self.abierta.borrow().clone() else { return };
+        if self.plan_en_curso.borrow().is_some() {
+            return;
+        }
+        let cancelar = Arc::new(AtomicBool::new(false));
+        let paso = piezas::texto("Abriendo Claude Code", &[]);
+        self.plan_en_curso.replace(Some(EnCurso { paso: paso.clone(), cancelar: cancelar.clone() }));
+        self.plan_error.take();
+        self.pintar();
+
+        let (avisar, pasos) = async_channel::unbounded::<String>();
+        glib::spawn_future_local(async move {
+            while let Ok(hace) = pasos.recv().await {
+                paso.set_label(&hace);
+            }
+        });
+        let (datos, boveda, carpeta) = ((*self.datos()).clone(), self.boveda.clone(), self.carpeta.clone());
+        let casa = glib::user_cache_dir().join("en-mano-nativa/mercado");
+        let app = self.clone();
+        glib::spawn_future_local(async move {
+            let resultado = aparte(move || -> Result<Vec<Plan>> {
+                let plan = crate::planes::pedir(&casa, &datos, cancelar, |hace| {
+                    let _ = avisar.send_blocking(hace);
+                })?;
+                anyhow::ensure!(boveda.existe(), "Se borraron los datos de esta laptop.");
+                let clave = abierta.lock().unwrap().secretos.clave_base;
+                let base = Base::abrir(&carpeta, &clave)?;
+                base.guardar_plan(&plan)?;
+                base.planes()
+            })
+            .await;
+            app.plan_en_curso.take();
+            // Si está bloqueada no se muestra nada: quedó guardado y aparece al entrar.
+            let sigue = app.abierta.borrow().is_some();
+            match resultado {
+                Ok(planes) => {
+                    if sigue {
+                        app.planes.replace(planes);
+                    }
+                    let aviso = gio::Notification::new("Tu plan está listo");
+                    aviso.set_body(Some("Abrí EN MANO para verlo."));
+                    if let Some(aplicacion) = app.ventana.application() {
+                        aplicacion.send_notification(Some("plan"), &aviso);
+                    }
+                }
+                Err(e) if sigue => {
+                    app.plan_error.replace(Some(format!("{e:#}")));
+                }
+                Err(_) => {}
+            }
+            app.pintar();
+        });
+    }
+
+    pub fn vigilar(self: &Rc<Self>, p: &Propuesta, boton: &gtk::Button) {
+        let Some(abierta) = self.abierta.borrow().clone() else { return };
+        let nivel = Nivel { simbolo: p.simbolo.clone(), stop: p.stop, objetivo: p.objetivo };
+        let (nube, boveda) = (self.nube.clone(), self.boveda.clone());
+        boton.set_sensitive(false);
+        boton.set_label("Guardando…");
+        let (app, boton, simbolo) = (self.clone(), boton.clone(), p.simbolo.clone());
+        glib::spawn_future_local(async move {
+            let resultado = aparte(move || nube.vigilar(&nivel, &boveda, &abierta)).await;
+            let (etiqueta, aviso) = match resultado {
+                Ok(()) => ("Te aviso", format!("El radar vigila {simbolo}")),
+                Err(Falla::SinConexion) => ("Avisarme en estos niveles", "No hay conexión.".into()),
+                Err(Falla::Sesion) => ("Avisarme en estos niveles", "Tu sesión venció.".into()),
+                Err(Falla::Otra(e)) => ("Avisarme en estos niveles", format!("{e:#}")),
+            };
+            boton.set_label(etiqueta);
+            boton.set_sensitive(etiqueta != "Te aviso");
+            if let Some(p) = &*app.principal.borrow() {
+                p.avisos.add_toast(adw::Toast::new(&aviso));
+            }
+        });
+    }
+
     // --- Pantallas ---------------------------------------------------------------
 
     fn mostrar_principal(self: &Rc<Self>) {
@@ -358,23 +490,23 @@ impl App {
     fn armar_principal(self: &Rc<Self>) -> Principal {
         let navegacion = gtk::ListBox::builder().css_classes(["navegacion"]).vexpand(true).build();
         let paginas = gtk::Stack::builder().transition_type(gtk::StackTransitionType::None).build();
-        let marcos: [adw::Bin; 4] = std::array::from_fn(|_| adw::Bin::new());
-        for ((nombre, titulo, icono), marco) in SECCIONES.iter().zip(&marcos) {
+        let marcos: [adw::Bin; SECCIONES.len()] = std::array::from_fn(|_| adw::Bin::new());
+        for ((titulo, icono), marco) in SECCIONES.iter().zip(&marcos) {
             let fila = piezas::fila(10);
             fila.append(&gtk::Image::from_icon_name(icono));
             fila.append(&gtk::Label::new(Some(titulo)));
             navegacion.append(&fila);
-            paginas.add_named(marco, Some(nombre));
+            paginas.add_named(marco, Some(titulo));
         }
         let movimientos = movimientos::Pantalla::nueva(self);
-        marcos[1].set_child(Some(&movimientos.raiz));
+        marcos[MOVIMIENTOS].set_child(Some(&movimientos.raiz));
 
         let titulo = piezas::texto("", &["titulo"]);
         titulo.set_margin_start(12);
         let (de_titulo, de_paginas) = (titulo.clone(), paginas.clone());
         navegacion.connect_row_selected(move |_, fila| {
-            let Some((nombre, titulo, _)) = fila.and_then(|f| SECCIONES.get(f.index() as usize)) else { return };
-            de_paginas.set_visible_child_name(nombre);
+            let Some((titulo, _)) = fila.and_then(|f| SECCIONES.get(f.index() as usize)) else { return };
+            de_paginas.set_visible_child_name(titulo);
             de_titulo.set_label(titulo);
         });
 
@@ -399,7 +531,10 @@ impl App {
         costado.append(&pie);
         let lateral = adw::ToolbarView::new();
         let cabeza = adw::HeaderBar::new();
-        cabeza.set_title_widget(Some(&piezas::texto("EN MANO", &["logo"])));
+        let logo = piezas::fila(8);
+        logo.append(&piezas::moneda(26));
+        logo.append(&piezas::texto("EN MANO", &["logo"]));
+        cabeza.set_title_widget(Some(&logo));
         lateral.add_top_bar(&cabeza);
         lateral.set_content(Some(&costado));
 
@@ -408,7 +543,6 @@ impl App {
         barra.pack_start(&titulo);
         for (icono, ayuda, hacer) in [
             ("system-lock-screen-symbolic", "Bloquear (Ctrl+L)", Self::bloquear as fn(&Rc<Self>)),
-            ("view-conceal-symbolic", "Ocultar o mostrar importes (Ctrl+H)", Self::ocultar),
             ("view-refresh-symbolic", "Sincronizar (Ctrl+R)", Self::sincronizar),
         ] {
             let boton = gtk::Button::builder().icon_name(icono).tooltip_text(ayuda).build();
@@ -416,9 +550,32 @@ impl App {
             boton.connect_clicked(move |_| hacer(&app));
             barra.pack_end(&boton);
         }
+        let saldos = piezas::fila(12);
+        saldos.add_css_class("pildora");
+        let [pesos, dolares] = ["PESOS", "DÓLARES"].map(|nombre| {
+            let parte = piezas::columna(0);
+            parte.set_valign(gtk::Align::Center);
+            parte.append(&piezas::texto(nombre, &["rotulo"]));
+            let cifra = piezas::texto("", &["numero"]);
+            parte.append(&cifra);
+            saldos.append(&parte);
+            cifra
+        });
+        let ojo = gtk::Button::builder()
+            .icon_name("view-reveal-symbolic")
+            .tooltip_text("Ocultar o mostrar importes (Ctrl+H)")
+            .css_classes(["flat", "circular"])
+            .valign(gtk::Align::Center)
+            .build();
+        let app = self.clone();
+        ojo.connect_clicked(move |_| app.ocultar());
+        saldos.append(&ojo);
+        barra.pack_end(&saldos);
         let contenido = adw::ToolbarView::new();
         contenido.add_top_bar(&barra);
-        contenido.set_content(Some(&paginas));
+        let avisos = adw::ToastOverlay::new();
+        avisos.set_child(Some(&paginas));
+        contenido.set_content(Some(&avisos));
 
         let partida = adw::NavigationSplitView::builder()
             .min_sidebar_width(210.0)
@@ -426,10 +583,10 @@ impl App {
             .sidebar(&adw::NavigationPage::new(&lateral, "EN MANO"))
             .content(&adw::NavigationPage::new(&contenido, "EN MANO"))
             .build();
-        Principal { raiz: partida.upcast(), navegacion, marcos, movimientos, estado, girador, entrar }
+        Principal { raiz: partida.upcast(), navegacion, marcos, movimientos, pesos, dolares, avisos, estado, girador, entrar }
     }
 
-    fn seccion(&self, cual: usize) {
+    pub fn seccion(&self, cual: usize) {
         if let Some(p) = &*self.principal.borrow() {
             let fila = p.navegacion.row_at_index(cual as i32);
             p.navegacion.select_row(fila.as_ref());
@@ -448,14 +605,14 @@ impl App {
                 if let Some(p) = &*self.principal.borrow() {
                     p.movimientos.elegir(self, &eleccion);
                 }
-                self.seccion(1);
+                self.seccion(MOVIMIENTOS);
             }
             Destino::Gastos(mes) => {
                 self.mes.set(mes);
                 if let Some(p) = &*self.principal.borrow() {
-                    p.marcos[2].set_child(Some(&gastos::armar(self, &self.datos(), mes)));
+                    p.marcos[GASTOS].set_child(Some(&gastos::armar(self, &self.datos(), mes)));
                 }
-                self.seccion(2);
+                self.seccion(GASTOS);
             }
         }
     }
@@ -463,10 +620,23 @@ impl App {
     fn pintar(self: &Rc<Self>) {
         let datos = self.datos();
         if let Some(p) = &*self.principal.borrow() {
-            p.marcos[0].set_child(Some(&resumen::armar(self, &datos)));
+            let poner = |cual: usize, pantalla: gtk::Widget| p.marcos[cual].set_child(Some(&pantalla));
+            if datos.sincronizado.is_none() {
+                for cual in [HOY, CUENTAS, GASTOS, ACCIONES, PLANES] {
+                    poner(cual, carga::esqueleto());
+                }
+            } else {
+                poner(HOY, hoy::armar(self, &datos));
+                poner(CUENTAS, cuentas::armar(self, &datos));
+                poner(GASTOS, gastos::armar(self, &datos, self.mes.get()));
+                poner(ACCIONES, acciones::armar(self, &datos));
+                poner(PLANES, planes::armar(self, &datos));
+            }
             p.movimientos.refrescar(self);
-            p.marcos[2].set_child(Some(&gastos::armar(self, &datos, self.mes.get())));
-            p.marcos[3].set_child(Some(&cuentas::armar(self, &datos)));
+            for (etiqueta, moneda) in [(&p.pesos, Moneda::Pesos), (&p.dolares, Moneda::Dolares)] {
+                let total = datos.cuentas.iter().filter(|c| c.currency == moneda).map(|c| datos.saldo(c)).sum();
+                etiqueta.set_label(&if datos.sincronizado.is_some() { self.plata(total, moneda) } else { "—".into() });
+            }
         }
         self.pintar_estado();
     }
@@ -490,6 +660,12 @@ impl App {
             }
         };
         p.estado.set_label(&texto);
+        // Los importes laten mientras llegan los nuevos.
+        if self.sincronizando.get() {
+            p.raiz.add_css_class("cargando");
+        } else {
+            p.raiz.remove_css_class("cargando");
+        }
         p.girador.set_visible(self.sincronizando.get());
         p.girador.set_spinning(self.sincronizando.get());
         p.entrar.set_visible(matches!(&*falla, Some(Falla::Sesion)));

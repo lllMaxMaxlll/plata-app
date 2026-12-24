@@ -5,7 +5,7 @@ edition = "2024"
 description = "EN MANO nativa para GNOME: tus datos en la laptop, con o sin internet"
 
 [dependencies]
-adw = { package = "libadwaita", version = "0.9", features = ["v1_6"] }
+adw = { package = "libadwaita", version = "0.9", features = ["v1_7"] }
 anyhow = "1"
 argon2 = "0.6"
 async-channel = "2"
