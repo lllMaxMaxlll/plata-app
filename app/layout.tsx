@@ -1,4 +1,3 @@
-import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import './globals.css'
 import { Providers } from './providers'
@@ -68,7 +67,6 @@ export default function RootLayout({
           <AppShell>{children}</AppShell>
           <ThemedToaster />
         </Providers>
-        {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>
   )
