@@ -31,7 +31,6 @@ export interface Transaction {
   category: string
   note?: string
   date: string // ISO string
-  receiptName?: string
   vehicleId?: string
 }
 

@@ -19,6 +19,8 @@ import { isAuthRetryableFetchError } from "@supabase/supabase-js"
 import { getApiAuthHeaders, getSupabase } from "@/lib/supabase/client"
 import { readLastUser, readSnapshot, writeLastUser, writeSnapshot } from "@/lib/offline-cache"
 import { compressAvatar } from "@/lib/compress-avatar"
+import { fetchAll } from "@/lib/fetch-all"
+import { fxIsStale } from "@/lib/fx-rates"
 import {
   fromAccount,
   fromDueItem,
@@ -60,7 +62,6 @@ export interface NewTransactionInput {
   exchangeRate?: number
   category: string
   note?: string
-  receiptName?: string
   date?: string
 }
 
@@ -293,6 +294,8 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
   const [dueItems, setDueItems] = useState<DueItem[]>([])
   const [macroSettings, setMacroSettings] = useState<MacroSettings>(DEFAULT_MACRO_SETTINGS)
   const [settingsLoaded, setSettingsLoaded] = useState(false)
+  // A diferencia de settingsLoaded, no alcanza con la copia guardada en el dispositivo.
+  const [settingsFresh, setSettingsFresh] = useState(false)
   const [dataLoaded, setDataLoaded] = useState(false)
   const [projectionSettings, setProjectionSettings] = useState<ProjectionSettings>(
     DEFAULT_PROJECTION_SETTINGS
@@ -453,7 +456,9 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
   const loadTransactions = useCallback(async () => {
     const owner = uidRef.current
     const { data, error } = await withAuthRetry(supabase, () =>
-      supabase.from("transactions").select("*").order("occurred_at", { ascending: false })
+      fetchAll((from, to) =>
+        supabase.from("transactions").select("*").order("occurred_at", { ascending: false }).order("id").range(from, to)
+      )
     )
     if (error) return console.error("No se pudieron leer los movimientos:", error.message)
     const rows = (data ?? []).map(toTransaction)
@@ -487,7 +492,9 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
   const loadVehicleLogs = useCallback(async () => {
     const owner = uidRef.current
     const { data, error } = await withAuthRetry(supabase, () =>
-      supabase.from("vehicle_logs").select("*").order("occurred_at", { ascending: false })
+      fetchAll((from, to) =>
+        supabase.from("vehicle_logs").select("*").order("occurred_at", { ascending: false }).order("id").range(from, to)
+      )
     )
     if (error) return console.error("No se pudieron leer los registros de vehículo:", error.message)
     const rows = (data ?? []).map(toVehicleLog)
@@ -509,7 +516,9 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
   const loadStockTrades = useCallback(async () => {
     const owner = uidRef.current
     const { data, error } = await withAuthRetry(supabase, () =>
-      supabase.from("stock_trades").select("*").order("occurred_at", { ascending: false })
+      fetchAll((from, to) =>
+        supabase.from("stock_trades").select("*").order("occurred_at", { ascending: false }).order("id").range(from, to)
+      )
     )
     if (error) return console.error("No se pudieron leer las operaciones:", error.message)
     const rows = (data ?? []).map(toStockTransaction)
@@ -548,6 +557,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       keepSnapshot("settings", owner, data)
     }
     setSettingsLoaded(true)
+    setSettingsFresh(true)
   }, [supabase, applySettingsRow, keepSnapshot])
 
   const loadGoals = useCallback(async () => {
@@ -591,6 +601,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       applyDefaultAccounts(NO_DEFAULT_ACCOUNTS)
       setGoals([])
       setSettingsLoaded(false)
+      setSettingsFresh(false)
       setDataLoaded(false)
       return
     }
@@ -915,7 +926,6 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
         p_to_amount: input.toAmount ?? undefined,
         p_exchange_rate: input.exchangeRate ?? undefined,
         p_note: input.note ?? undefined,
-        p_receipt_name: input.receiptName ?? undefined,
         p_vehicle_id: undefined,
       })
       if (error) fail(error, "No se pudo registrar el movimiento.")
@@ -938,7 +948,6 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
         p_to_amount: input.toAmount ?? undefined,
         p_exchange_rate: input.exchangeRate ?? undefined,
         p_note: input.note ?? undefined,
-        p_receipt_name: input.receiptName ?? undefined,
         p_vehicle_id: previa?.vehicleId ?? undefined,
       })
       if (error) fail(error, "No se pudo modificar el movimiento.")
@@ -1343,7 +1352,8 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       applyMacroSettings({
         ...macroSettingsRef.current,
         ...settings,
-        lastUpdated: new Date().toISOString(),
+        // Es la fecha de la cotización: mover la inflación no la renueva.
+        ...("exchangeRate" in settings ? { lastUpdated: new Date().toISOString() } : {}),
       })
       schedulePersistSettings()
     },
@@ -1382,16 +1392,36 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
         const next: Partial<MacroSettings> = {}
 
         const rate = Number(data.recommendedExchangeRate)
-        if (Number.isFinite(rate) && rate > 0) next.exchangeRate = rate
-        if (data.rates) next.rates = data.rates
-
-        await updateMacroSettings(next)
+        if (Number.isFinite(rate) && rate > 0 && data.rates) {
+          next.exchangeRate = rate
+          next.rates = data.rates
+          await updateMacroSettings(next)
+        }
       }
     } catch (err) {
       console.error("Error syncing macro data from API:", err)
     }
     return macroSettingsRef.current
   }, [updateMacroSettings])
+
+  // La cotización se renueva sola al abrir la app y al volver a ella. Espera a
+  // las preferencias del servidor: guardar escribe la fila entera, y hacerlo
+  // con la copia del dispositivo pisaría lo que cambiaste en otro.
+  const lastFxAttemptRef = useRef(0)
+  useEffect(() => {
+    if (!uid || !settingsFresh) return
+    const refresh = () => {
+      if (document.visibilityState !== "visible") return
+      if (!fxIsStale(macroSettingsRef.current.lastUpdated)) return
+      // Si la fuente está caída, no insistir cada vez que se cambia de pestaña.
+      if (Date.now() - lastFxAttemptRef.current < 60_000) return
+      lastFxAttemptRef.current = Date.now()
+      void syncMacroFromApi()
+    }
+    refresh()
+    document.addEventListener("visibilitychange", refresh)
+    return () => document.removeEventListener("visibilitychange", refresh)
+  }, [uid, settingsFresh, syncMacroFromApi])
 
   // ---------------------------------------------------------------------------
   // Metas del planificador

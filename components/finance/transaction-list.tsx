@@ -1,7 +1,7 @@
 "use client"
 
 import type { ReactNode } from "react"
-import { ArrowDownLeft, ArrowUpRight, ArrowLeftRight, Paperclip } from "lucide-react"
+import { ArrowDownLeft, ArrowUpRight, ArrowLeftRight } from "lucide-react"
 import { accountLabel, formatShort, type Transaction, transactionCurrency } from "@/lib/finance-data"
 import { useFinance } from "./finance-provider"
 import { useUI } from "./ui-context"
@@ -52,7 +52,6 @@ function TransactionRow({
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-1.5 truncate text-sm font-semibold">
           {tx.note || tx.category}
-          {tx.receiptName && <Paperclip className="size-3 shrink-0 text-muted-foreground" />}
         </p>
         <p className="truncate text-xs text-muted-foreground">{subtitle}</p>
       </div>

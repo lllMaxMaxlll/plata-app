@@ -53,7 +53,6 @@ export function toTransaction(row: Row): Transaction {
     category: row.category,
     note: row.note ?? undefined,
     date: row.occurred_at,
-    receiptName: row.receipt_name ?? undefined,
     vehicleId: row.vehicle_id ?? undefined,
   }
 }

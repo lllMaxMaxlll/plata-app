@@ -5,6 +5,7 @@ import { Bike, Car, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, TrendingD
 import { useFinance } from "./finance-provider"
 import { formatCompact, formatShort, transactionCurrency, type Transaction, type Currency } from "@/lib/finance-data"
 import { Button } from "@/components/ui/button"
+import { isSpending } from "@/lib/cash-flow"
 import { cn, focusRing } from "@/lib/utils"
 import { PageHeader } from "./page-header"
 import { OptionSelect } from "./option-select"
@@ -21,7 +22,7 @@ export function AnalyticsView({ onEditTransaction }: AnalyticsViewProps) {
   const [selectedCurrency, setSelectedCurrency] = useState<Currency>("ARS")
   
   const expenseTransactions = useMemo(() => {
-    return transactions.filter(t => t.type === "expense")
+    return transactions.filter(isSpending)
   }, [transactions])
 
   const availableMonthsByCurrency = useMemo(() => {

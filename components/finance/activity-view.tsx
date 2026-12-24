@@ -1,5 +1,6 @@
 "use client"
 
+import { INVESTMENT_CATEGORY, isInvestmentMove } from "@/lib/cash-flow"
 import { useMemo, useState } from "react"
 import { Download, Search, X } from "lucide-react"
 import { differenceInCalendarDays, format } from "date-fns"
@@ -112,11 +113,13 @@ export function ActivityView({
     const sum = { ARS: { in: 0, out: 0 }, USD: { in: 0, out: 0 } }
     for (const t of filtered) {
       const currency = transactionCurrency(t, getAccount(t.accountId)) ?? "ARS"
+      // Filtrando por Inversiones, lo que se quiere ver es justamente eso.
+      if (categoryName !== INVESTMENT_CATEGORY && isInvestmentMove(t)) continue
       if (t.type === "income") sum[currency].in += t.amount
       else if (t.type === "expense") sum[currency].out += t.amount
     }
     return sum
-  }, [filtered, getAccount])
+  }, [filtered, getAccount, categoryName])
 
   const { page, pageCount, pageItems, setPage } = usePagination(
     filtered,
@@ -131,11 +134,12 @@ export function ActivityView({
     for (const t of filtered) {
       const currency = transactionCurrency(t, getAccount(t.accountId)) ?? "ARS"
       if (currency !== "ARS") continue
+      if (categoryName !== INVESTMENT_CATEGORY && isInvestmentMove(t)) continue
       const key = format(new Date(t.date), "yyyy-MM-dd")
       net.set(key, (net.get(key) ?? 0) + (t.type === "income" ? t.amount : t.type === "expense" ? -t.amount : 0))
     }
     return net
-  }, [filtered, getAccount])
+  }, [filtered, getAccount, categoryName])
 
   // Agrupado por día calendario local, en el orden en que ya vienen.
   const days = useMemo(() => {

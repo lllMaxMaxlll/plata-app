@@ -8,6 +8,7 @@ import { TransactionList } from "./transaction-list"
 import { AgendaRow, BlockHeader, pageClass } from "./lucas-ui"
 import { useAgenda, useNetWorth, useToARS } from "./use-lucas-data"
 import { formatShort, type Currency, type Transaction } from "@/lib/finance-data"
+import { fxUpdatedLabel } from "@/lib/fx-rates"
 import { weeklyPace } from "@/lib/weekly-pace"
 import { ROUTES } from "@/lib/routes"
 import { Button } from "@/components/ui/button"
@@ -105,9 +106,7 @@ function BalanceCard() {
   const [syncing, setSyncing] = useState(false)
 
   const total = currency === "ARS" ? worth.inARS : worth.inUSD
-  const updatedAt = worth.lastUpdated
-    ? new Date(worth.lastUpdated).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" })
-    : null
+  const updatedAt = fxUpdatedLabel(worth.lastUpdated)
 
   async function syncFx() {
     setSyncing(true)

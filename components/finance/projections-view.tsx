@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState, useMemo, useEffect, useRef } from "react"
+import React, { useState, useMemo, useEffect } from "react"
 import { useFinance } from "./finance-provider"
 import { PageHeader } from "./page-header"
 import { useConfirm } from "./confirm-dialog"
@@ -110,17 +110,6 @@ export function ProjectionsView() {
     if (Number.isFinite(macroSettings.annualInflation)) setAnnualInflation(macroSettings.annualInflation)
     if (Number.isFinite(macroSettings.annualDevaluation)) setAnnualDevaluation(macroSettings.annualDevaluation)
   }, [macroSettings])
-
-  // Primera cotización para quien todavía no tiene preferencias guardadas.
-  // Espera a settingsLoaded: al montar, macroSettings son los defaults del
-  // provider (lastUpdated vacío), así que sin esa guarda la condición daba
-  // siempre verdadera y se sincronizaba en cada visita.
-  const didAutoSync = useRef(false)
-  useEffect(() => {
-    if (!settingsLoaded || didAutoSync.current) return
-    didAutoSync.current = true
-    if (!macroSettings.lastUpdated) syncMacroFromApi()
-  }, [settingsLoaded, macroSettings.lastUpdated, syncMacroFromApi])
 
   async function handleSyncMacro() {
     setIsSyncingMacro(true)

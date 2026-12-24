@@ -1,5 +1,6 @@
 "use client"
 
+import { isEarning, isSpending } from "@/lib/cash-flow"
 import { useMemo, useState } from "react"
 import Link from "next/link"
 import { ArrowLeftRight, Download, Plus, Target } from "lucide-react"
@@ -123,8 +124,8 @@ function Tiles() {
     for (const tx of transactions) {
       const d = new Date(tx.date)
       if (d.getFullYear() !== now.getFullYear() || d.getMonth() !== now.getMonth()) continue
-      if (tx.type === "income") income += toARS(tx)
-      else if (tx.type === "expense") expense += toARS(tx)
+      if (isEarning(tx)) income += toARS(tx)
+      else if (isSpending(tx)) expense += toARS(tx)
     }
     return { net: income - expense, rate: income > 0 ? (income - expense) / income : null }
   }, [transactions, toARS, now])
@@ -195,7 +196,7 @@ function WhereItGoes() {
     const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1)
 
     for (const tx of transactions) {
-      if (tx.type !== "expense") continue
+      if (!isSpending(tx)) continue
       const d = new Date(tx.date)
       const bucket =
         d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth()

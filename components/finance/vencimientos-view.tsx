@@ -11,14 +11,11 @@ import {
 import { Button } from "@/components/ui/button"
 import { VencimientoSheet } from "./vencimiento-sheet"
 import { PayVencimientoModal } from "./pay-vencimiento-modal"
-import { getApiAuthHeaders } from "@/lib/supabase/client"
-import { toast } from "sonner"
 import { clickableRowProps, focusRing } from "@/lib/utils"
 import {
   Calendar as CalendarIcon,
   ListFilter,
   Plus,
-  BellRing,
   ChevronLeft,
   ChevronRight,
   Search,
@@ -52,8 +49,6 @@ export function VencimientosView() {
 
   const [payModalOpen, setPayModalOpen] = useState(false)
   const [payingItem, setPayingItem] = useState<DueItem | null>(null)
-
-  const [testingNotification, setTestingNotification] = useState(false)
 
   // Calendar month state (0-indexed month)
   const [currentCalendarDate, setCurrentCalendarDate] = useState(() => new Date())
@@ -177,27 +172,6 @@ export function VencimientosView() {
   function handleOpenPayModal(item: DueItem) {
     setPayingItem(item)
     setPayModalOpen(true)
-  }
-
-  async function handleTestNotificationCheck() {
-    setTestingNotification(true)
-    try {
-      const res = await fetch("/api/notifications/check-due-dates", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", ...(await getApiAuthHeaders()) },
-        body: JSON.stringify({ dueItems }),
-      })
-      if (res.ok) {
-        const data = await res.json()
-        toast.success(`Comprobación ejecutada. ${data.count} alertas detectadas.`)
-      } else {
-        toast.error("Error al ejecutar comprobación.")
-      }
-    } catch (e) {
-      toast.error("Error de conexión al probar notificaciones.")
-    } finally {
-      setTestingNotification(false)
-    }
   }
 
   // --- Calendar Grid Computations ---
@@ -390,17 +364,6 @@ export function VencimientosView() {
             />
           </div>
         )}
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={handleTestNotificationCheck}
-          disabled={testingNotification}
-          className="ml-auto"
-          title="Revisa qué vencimientos entran en su ventana de aviso"
-        >
-          <BellRing />
-          {testingNotification ? "Revisando…" : "Probar avisos"}
-        </Button>
       </div>
 
       {activeTab === "list" && (

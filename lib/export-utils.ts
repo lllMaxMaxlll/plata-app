@@ -1,3 +1,4 @@
+import { isInvestmentMove } from "@/lib/cash-flow"
 import * as XLSX from "xlsx"
 import jsPDF from "jspdf"
 import autoTable from "jspdf-autotable"
@@ -100,6 +101,8 @@ export interface MonthlySummary {
 
 /**
  * Calculates financial aggregates for a filtered list of transactions.
+ * Buying or selling investments is neither spending nor income, so the totals
+ * leave it out (the rows still list it).
  */
 export function calculateMonthlySummary(
   monthTransactions: Transaction[],
@@ -117,6 +120,8 @@ export function calculateMonthlySummary(
 
   for (const t of monthTransactions) {
     const currency = transactionCurrency(t, accountMap.get(t.accountId)) ?? "ARS"
+
+    if (isInvestmentMove(t)) continue
 
     if (t.type === "income") {
       if (currency === "USD") {

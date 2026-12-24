@@ -9,6 +9,7 @@
  */
 
 import { addWeeks, startOfWeek } from "date-fns"
+import { isSpending } from "./cash-flow.ts"
 import type { Transaction } from "./finance-data.ts"
 
 export interface WeeklyPace {
@@ -38,7 +39,7 @@ export function weeklyPace(
   const thisWeek = startOfWeek(now, WEEK)
   const windowStart = addWeeks(thisWeek, -weeks)
 
-  const expenses = transactions.filter((tx) => tx.type === "expense")
+  const expenses = transactions.filter(isSpending)
   let spent = 0
   let previous = 0
   let earliest: Date | null = null

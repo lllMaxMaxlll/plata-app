@@ -47,6 +47,8 @@ try {
   assert.equal(api.status, 405, `La ruta dinámica falló en workerd.\n${logs}`)
   const market = await fetch(origin + "/api/market", { signal: AbortSignal.timeout(10000) })
   assert.equal(market.status, 401, `El radar debe rechazar lecturas sin autenticación.\n${logs}`)
+  const due = await fetch(origin + "/api/notifications/due", { method: "POST", signal: AbortSignal.timeout(10000) })
+  assert.equal(due.status, 403, `Los avisos de vencimientos deben exigir el secreto.\n${logs}`)
   // Saturday: verify the real scheduled handler loads without fetching prices
   // or sending notifications. The rule/delivery tests exercise trading days.
   const scheduled = await fetch(origin + "/__scheduled?time=1793448000000", { signal: AbortSignal.timeout(10000) })

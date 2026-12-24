@@ -1,3 +1,4 @@
+import { isInvestmentMove } from "./cash-flow.ts"
 import type { Account, Currency, DueItem, Transaction } from "@/lib/finance-data"
 
 export interface SavingsEstimate {
@@ -37,7 +38,7 @@ function median(values: number[]): number {
  * o una compra grande no distorsione la estimación.
  *
  * Las transferencias quedan afuera: mueven plata entre cuentas propias, no son
- * ingreso ni gasto. El mes en curso también, porque está incompleto y siempre
+ * ingreso ni gasto, igual que comprar o vender inversiones. El mes en curso también, porque está incompleto y siempre
  * daría un ahorro más alto de lo real.
  */
 export function estimateMonthlySavings(
@@ -55,7 +56,7 @@ export function estimateMonthlySavings(
   const byMonth = new Map<string, Record<Currency, number>>()
 
   for (const tx of transactions) {
-    if (tx.type === "transfer") continue
+    if (tx.type === "transfer" || isInvestmentMove(tx)) continue
     const key = monthKey(tx.date)
     if (!key || key >= currentMonth) continue
 

@@ -1,7 +1,7 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState } from "react"
-import { Upload, Check, AlertCircle, Sparkles } from "lucide-react"
+import { useEffect, useMemo, useState } from "react"
+import { AlertCircle, Sparkles } from "lucide-react"
 import { formatDecimalInput, parseDecimalInput } from "@/lib/decimal-input"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -54,7 +54,6 @@ export function TransactionSheet({
   transaction?: Transaction | null
 }) {
   const { accounts, addTransaction, updateTransaction, deleteTransaction, categories, defaultAccounts } = useFinance()
-  const fileRef = useRef<HTMLInputElement>(null)
 
   const [type, setType] = useState<TransactionType>("expense")
   const [amount, setAmount] = useState("")
@@ -64,7 +63,6 @@ export function TransactionSheet({
   const [note, setNote] = useState("")
   const [date, setDate] = useState<Date | undefined>(undefined)
   const [rate, setRate] = useState("")
-  const [receipt, setReceipt] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
   // Una vez que el usuario elige categoría a mano, dejamos de sugerir: su
@@ -151,14 +149,12 @@ export function TransactionSheet({
         setCategory(transaction.category)
         setNote(transaction.note ?? "")
         setRate(transaction.exchangeRate ? String(transaction.exchangeRate) : "")
-        setReceipt(transaction.receiptName ?? null)
         setDate(new Date(transaction.date))
       } else {
         setCategoryTouched(false)
         setAmount("")
         setNote("")
         setRate("")
-        setReceipt(null)
         setType("expense")
         const defaultCat = categories.find((c) => c.type === "expense")?.name ?? ""
         setCategory(defaultCat)
@@ -254,7 +250,6 @@ export function TransactionSheet({
         exchangeRate: crossCurrency ? parseFloat(rate) : undefined,
         category: type === "transfer" ? "Transferencia" : category,
         note: note.trim() || undefined,
-        receiptName: receipt || undefined,
         date: date ? date.toISOString() : new Date().toISOString(),
       }
 
@@ -467,27 +462,6 @@ export function TransactionSheet({
                 onChange={setDate}
                 disabled={submitting}
                 className="bg-transparent"
-              />
-            </Field>
-
-            {/* Receipt upload */}
-            <Field label="Comprobante (opcional)">
-              <Button
-                type="button"
-                variant="outline"
-                disabled={submitting}
-                onClick={() => fileRef.current?.click()}
-                className="flex h-11 w-full items-center justify-start gap-3 rounded-xl border-dashed px-3.5 text-left text-sm font-normal"
-              >
-                {receipt ? <Check className="size-4 text-primary" /> : <Upload className="size-4" />}
-                <span className="truncate">{receipt ?? "Subir foto o PDF del comprobante"}</span>
-              </Button>
-              <input
-                ref={fileRef}
-                type="file"
-                accept="image/*,application/pdf"
-                className="hidden"
-                onChange={(e) => setReceipt(e.target.files?.[0]?.name ?? null)}
               />
             </Field>
 

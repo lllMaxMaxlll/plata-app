@@ -7,7 +7,7 @@ EN MANO es una aplicación web progresiva (PWA) de finanzas personales diseñada
 ## Características Principales
 
 - **Gestión Multi-Moneda (ARS & USD):** Cuentas separadas con cálculo automático y dinámico del saldo consolidado.
-- **Registro de Actividad:** Seguimiento detallado de ingresos, gastos y transferencias directas entre cuentas, incluyendo soporte para adjuntar comprobantes.
+- **Registro de Actividad:** Seguimiento detallado de ingresos, gastos y transferencias directas entre cuentas.
 - **Módulo de Gestión Vehicular:** 
   - Registro y administración de múltiples vehículos (autos, motos, camiones, etc.).
   - Historial detallado de gastos categorizados en: *combustible*, *mantenimiento (service)*, *repuestos*, *seguro/patentes*, e *indumentaria*.
@@ -219,6 +219,13 @@ Sin ella, el atajo sigue registrando pagos igual (las tarjetas y la bitácora
 son accesorias) y el panel avisa que falta aplicarla. Las dos tablas las
 escribe la sesión del bot, así que el panel muestra los datos del usuario de
 `TELEGRAM_BOT_SUPABASE_EMAIL`.
+
+#### Avisos de vencimientos
+
+Con el bot configurado, el cron del Worker avisa por Telegram cada vencimiento
+pendiente: al entrar en "avisarme N días antes", el día que vence y cuando ya se
+pasó. Un mensaje por etapa, entre las 9 y las 20 de Argentina. Usa el KV
+`MARKET_MONITOR` para no repetir y no necesita secretos nuevos.
 
 #### Movimientos por correo (agente en la notebook)
 
