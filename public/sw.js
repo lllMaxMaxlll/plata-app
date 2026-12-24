@@ -10,7 +10,7 @@
 //
 // Subir VERSION descarta los caches anteriores en la próxima activación.
 
-const VERSION = "v3"
+const VERSION = "v4"
 const PAGES_CACHE = `lucas-pages-${VERSION}`
 const STATIC_CACHE = `lucas-static-${VERSION}`
 
@@ -22,13 +22,11 @@ const ROUTES = [
   "/agenda",
   "/profile",
   "/activity",
-  "/search",
   "/accounts",
   "/analytics",
   "/stocks",
   "/dashboard/proyecciones",
   "/vehicles",
-  "/dashboard/vencimientos",
   "/wallet",
 ]
 

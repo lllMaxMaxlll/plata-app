@@ -8,6 +8,7 @@ import {
   type MailMovement,
 } from "@/lib/mail-movements"
 import { allowedChatId, callTelegram, sendMessage, telegramConfigured } from "@/lib/telegram-api"
+import { txKeyboard } from "@/lib/tx-actions"
 import type { Database } from "@/lib/database.types"
 
 /**
@@ -63,7 +64,7 @@ export async function askMovement(
   return true
 }
 
-export type Resolution = { ok: true } | { ok: false; error: string }
+export type Resolution = { ok: true; transactionId: string } | { ok: false; error: string }
 
 export async function resolveMovement(
   supabase: BotClient,
@@ -73,7 +74,7 @@ export async function resolveMovement(
   category: string,
   toAccountId?: string
 ): Promise<Resolution> {
-  const { error } = await supabase.rpc("resolve_mail_movement", {
+  const { data, error } = await supabase.rpc("resolve_mail_movement", {
     p_id: id,
     p_type: type,
     p_account_id: accountId,
@@ -84,7 +85,7 @@ export async function resolveMovement(
     console.error("[mail] resolve_mail_movement falló:", error.message)
     return { ok: false, error: error.message }
   }
-  return { ok: true }
+  return { ok: true, transactionId: data.id }
 }
 
 /** Un toque en los botones de un movimiento. */
@@ -153,10 +154,12 @@ export async function handleMailChoice(
   const name = (id: string) => accounts.find((a) => a.id === id)?.name ?? "?"
   let result: Resolution
   let summary: string
+  let type: "income" | "expense" | "transfer" = "transfer"
 
   if (choice.action === "acc" && picked) {
     const category = row.category ?? (await chooseExpenseCategory(supabase, movement.note ?? ""))
-    result = await resolveMovement(supabase, movement.id, "expense", picked.id, category)
+    type = "expense"
+    result = await resolveMovement(supabase, movement.id, type, picked.id, category)
     summary = `${category} · ${picked.name}`
   } else if (choice.action === "to" && picked && own) {
     result = await resolveMovement(supabase, movement.id, "transfer", own, TRANSFER_CATEGORY, picked.id)
@@ -165,7 +168,7 @@ export async function handleMailChoice(
     result = await resolveMovement(supabase, movement.id, "transfer", picked.id, TRANSFER_CATEGORY, own)
     summary = `${picked.name} → ${name(own)}`
   } else if ((choice.action === "exp" || choice.action === "inc") && own) {
-    const type = choice.action === "exp" ? "expense" : "income"
+    type = choice.action === "exp" ? "expense" : "income"
     result = await resolveMovement(supabase, movement.id, type, own, choice.arg)
     summary = `${choice.arg} · ${name(own)}`
   } else {
@@ -173,5 +176,5 @@ export async function handleMailChoice(
   }
 
   if (!result.ok) return again(`❌ ${result.error}`)
-  await show(`✅ ${money} · ${summary}`)
+  await show(`✅ ${money} · ${summary}`, txKeyboard(result.transactionId, type))
 }

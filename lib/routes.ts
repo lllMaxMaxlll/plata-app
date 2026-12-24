@@ -24,15 +24,12 @@ export const ROUTES = {
   profile: { href: "/profile", label: "Yo" },
 
   activity: { href: "/activity", label: "Movimientos", parent: "/" },
-  search: { href: "/search", label: "Búsqueda", parent: "/" },
 
   accounts: { href: "/accounts", label: "Cuentas", parent: "/plata" },
   analytics: { href: "/analytics", label: "En qué se va", parent: "/plata" },
   stocks: { href: "/stocks", label: "Acciones", parent: "/plata" },
   projections: { href: "/dashboard/proyecciones", label: "Metas", parent: "/plata" },
   vehicles: { href: "/vehicles", label: "Vehículos", parent: "/plata" },
-
-  dueItems: { href: "/dashboard/vencimientos", label: "Vencimientos", parent: "/agenda" },
 
   wallet: { href: "/wallet", label: "Pagos con Wallet", parent: "/profile" },
 } as const satisfies Record<string, AppRoute>
@@ -43,9 +40,9 @@ export type RouteKey = keyof typeof ROUTES
 export const TABS = ["home", "plata", "agenda", "profile"] as const satisfies readonly RouteKey[]
 
 export const NAV_GROUPS: { tab: typeof TABS[number]; children: RouteKey[] }[] = [
-  { tab: 'home', children: ['activity', 'search'] },
+  { tab: 'home', children: ['activity'] },
   { tab: 'plata', children: ['accounts', 'analytics', 'stocks', 'projections', 'vehicles'] },
-  { tab: 'agenda', children: ['dueItems'] },
+  { tab: 'agenda', children: [] },
   { tab: 'profile', children: ['wallet'] },
 ]
 export function vehicleServiceHref(vehicleId: string) {

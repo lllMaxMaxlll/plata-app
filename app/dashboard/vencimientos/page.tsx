@@ -1,8 +1,6 @@
-"use client"
+import { redirect } from "next/navigation"
 
-import { VencimientosView } from "@/components/finance/vencimientos-view"
-
+// Los vencimientos se cargan, editan y pagan desde Agenda.
 export default function DashboardVencimientosPage() {
-  return <VencimientosView />
+  redirect("/agenda")
 }
-

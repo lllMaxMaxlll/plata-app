@@ -39,6 +39,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { getApiAuthHeaders } from "@/lib/supabase/client"
+import { realizedResults } from "@/lib/stock-results"
 import { relativeDate } from "@/lib/relative-date"
 import { pageClass } from "./lucas-ui"
 import { cn } from "@/lib/utils"
@@ -71,6 +72,7 @@ export function StocksView() {
     user,
     watchlist,
     stockTransactions,
+    transactions,
     stockPrices,
     holdings,
     portfolioTotalValue,
@@ -103,6 +105,8 @@ export function StocksView() {
 
   // --- Confirmación de borrado ---
   const [pendingRemoval, setPendingRemoval] = useState<string | null>(null)
+
+  const realized = useMemo(() => realizedResults(stockTransactions, transactions), [stockTransactions, transactions])
 
   const hasUSDAccount = accounts.some((a) => a.currency === "USD")
 
@@ -309,6 +313,29 @@ export function StocksView() {
           </>
         )}
       </section>
+
+      {(realized.bySymbol.length > 0 || realized.dividends > 0) && (
+        <section className="rounded-2xl border-2 border-border bg-card p-4">
+          <p className="text-sm font-bold">Lo que ya te dejaron</p>
+          <p className="text-xs text-muted-foreground">Ventas menos lo que habías pagado, más dividendos.</p>
+          <p
+            className={cn(
+              "mt-1 text-2xl font-extrabold tracking-tight",
+              realized.sales + realized.dividends >= 0 ? "text-success" : "text-destructive"
+            )}
+          >
+            {mask(formatShort(realized.sales + realized.dividends, "USD"))}
+          </p>
+          <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 font-mono text-[11px] text-muted-foreground">
+            {realized.bySymbol.map(({ symbol, result }) => (
+              <span key={symbol}>
+                {symbol} {mask(formatShort(result, "USD"))}
+              </span>
+            ))}
+            {realized.dividends > 0 && <span>dividendos {mask(formatShort(realized.dividends, "USD"))}</span>}
+          </p>
+        </section>
+      )}
 
       {!hasUSDAccount && (
         <div className="rounded-2xl border border-warning/20 bg-warning/10 p-3.5 text-xs text-warning">

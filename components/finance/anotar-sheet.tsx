@@ -389,7 +389,7 @@ function QuestionPanel({ query, onClose }: { query: string; onClose: () => void 
             className="w-full"
             onClick={() => {
               onClose()
-              router.push(`/search?q=${encodeURIComponent(query)}`)
+              router.push(`/activity?q=${encodeURIComponent(query)}`)
             }}
           >
             Ver todo en Búsqueda

@@ -1,14 +1,16 @@
 "use client"
 
 import { INVESTMENT_CATEGORY, isInvestmentMove } from "@/lib/cash-flow"
-import { useMemo, useState } from "react"
-import { Download, Search, X } from "lucide-react"
+import { useEffect, useMemo, useRef, useState } from "react"
+import { Search, Sparkles, X } from "lucide-react"
 import { differenceInCalendarDays, format } from "date-fns"
 import { es } from "date-fns/locale"
 import type { TransactionType, Transaction } from "@/lib/finance-data"
 import { formatShort, transactionCurrency } from "@/lib/finance-data"
 import { useFinance } from "./finance-provider"
 import { PageHeader } from "./page-header"
+import { IndexStatus, SearchResults } from "./search-results"
+import { useSemanticSearch } from "./use-semantic-search"
 import { TransactionList } from "./transaction-list"
 import { useUI } from "./ui-context"
 import { Button } from "@/components/ui/button"
@@ -33,20 +35,39 @@ const DATE_LABELS: Record<DateFilter, string> = {
 
 export function ActivityView({
   onEditTransaction,
-  onOpenExport,
+  initialQuestion = "",
 }: {
   onEditTransaction: (tx: Transaction) => void
-  onOpenExport?: () => void
+  /** Pregunta que llega desde la barra Anotar: se busca apenas abre la pantalla. */
+  initialQuestion?: string
 }) {
-  const { transactions, accounts, categories, getAccount } = useFinance()
+  const { user, transactions, accounts, categories, vehicles, getAccount } = useFinance()
   const { mask } = useUI()
 
   // Filter States
-  const [search, setSearch] = useState("")
+  const [search, setSearch] = useState(initialQuestion)
   const [type, setType] = useState<TypeFilter>("all")
   const [accountId, setAccountId] = useState<string>("all")
   const [categoryName, setCategoryName] = useState<string>("all")
   const [dateRange, setDateRange] = useState<DateFilter>("all")
+
+  // La misma caja sirve para las dos cosas: mientras escribís filtra por texto,
+  // y con Enter pregunta por significado ("cuánto gasté en el auto en marzo").
+  const semantic = useSemanticSearch({ uid: user?.uid, transactions, accounts, vehicles: vehicles ?? [] })
+  const { result, search: ask, clear: clearAnswer, searching } = semantic
+
+  const askedInitial = useRef(false)
+  useEffect(() => {
+    if (askedInitial.current || !initialQuestion.trim() || transactions.length === 0) return
+    askedInitial.current = true
+    void ask(initialQuestion)
+  }, [initialQuestion, transactions.length, ask])
+
+  function changeSearch(value: string) {
+    setSearch(value)
+    // La respuesta era de otra pregunta.
+    if (result) clearAnswer()
+  }
 
   // Filter Logic
   const filtered = useMemo(() => {
@@ -165,7 +186,7 @@ export function ActivityView({
     dateRange !== "all"
 
   const handleResetFilters = () => {
-    setSearch("")
+    changeSearch("")
     setType("all")
     setAccountId("all")
     setCategoryName("all")
@@ -176,40 +197,55 @@ export function ActivityView({
     <div className={pageClass}>
       <PageHeader
         route="activity"
-        description="Buscá, filtrá y revisá todo lo que entró y salió."
-        actions={
-          onOpenExport && (
-            <Button variant="outline" onClick={onOpenExport}>
-              <Download className="size-4" />
-              Exportar
-            </Button>
-          )
-        }
+        description="Buscá, filtrá o preguntá en tus palabras."
       />
 
       <div className="mt-4 grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <aside className="space-y-4 lg:sticky lg:top-0 lg:col-start-2 lg:row-start-1">
-          <div className="relative">
+          <form
+            className="relative"
+            onSubmit={(event) => {
+              event.preventDefault()
+              void ask(search)
+            }}
+          >
             <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4.5 -translate-y-1/2" />
             <input
               type="text"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar por nota, categoría o cuenta"
+              onChange={(e) => changeSearch(e.target.value)}
+              placeholder="Buscá o preguntá: cuánto en nafta…"
+              enterKeyHint="search"
               aria-label="Buscar movimientos"
               className="h-12 w-full rounded-2xl border-2 border-border bg-card pr-10 pl-10 text-sm font-semibold shadow-sm outline-none placeholder:font-normal placeholder:text-muted-foreground focus-visible:ring-3 focus-visible:ring-ring"
             />
             {search.trim() !== "" && (
               <button
                 type="button"
-                onClick={() => setSearch("")}
+                onClick={() => changeSearch("")}
                 aria-label="Limpiar búsqueda"
                 className="absolute top-1/2 right-1.5 flex size-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
               >
                 <X className="size-4" />
               </button>
             )}
-          </div>
+          </form>
+
+          {search.trim() !== "" && !result && (
+            <Button variant="outline" onClick={() => void ask(search)} disabled={searching} className="w-full justify-start">
+              <Sparkles className="size-4" />
+              <span className="truncate">{searching ? "Buscando…" : `Preguntar “${search.trim()}”`}</span>
+            </Button>
+          )}
+          {(search.trim() !== "" || result) && (
+            <IndexStatus
+              available={semantic.available}
+              reason={semantic.reason}
+              pending={semantic.pending}
+              syncing={semantic.syncing}
+              onSync={() => void semantic.sync()}
+            />
+          )}
 
           <div className="no-scrollbar -mx-1 overflow-x-auto px-1 pb-1">
             <Segmented
@@ -291,10 +327,12 @@ export function ActivityView({
         </aside>
 
         <div className="space-y-4 lg:col-start-1 lg:row-start-1">
-          {days.length === 0 ? (
+          {result ? (
+            <SearchResults result={result} onEditTransaction={onEditTransaction} />
+          ) : days.length === 0 ? (
             <TransactionList
               transactions={[]}
-              empty={hasActiveFilters ? "No hay movimientos para este filtro." : "Todavía no registraste movimientos."}
+              empty={hasActiveFilters ? "No hay movimientos para este filtro. Si era una pregunta, tocá Enter." : "Todavía no registraste movimientos."}
             />
           ) : (
             days.map((group) => (
@@ -317,7 +355,7 @@ export function ActivityView({
           )}
           <Pagination
             page={page}
-            pageCount={pageCount}
+            pageCount={result ? 1 : pageCount}
             onPageChange={(next) => {
               setPage(next)
               window.scrollTo({ top: 0, behavior: "smooth" })

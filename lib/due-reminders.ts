@@ -1,4 +1,5 @@
 import { differenceInCalendarDays, parseISO } from "date-fns"
+import { argentinaClock } from "./argentina-time.ts"
 import { formatCurrency, type DueItem } from "./finance-data.ts"
 
 /**
@@ -13,27 +14,9 @@ export interface DueReminder {
   text: string
 }
 
-const TIME_ZONE = "America/Argentina/Buenos_Aires"
-
 /** De 9 a 20: el cron corre siempre, pero nadie quiere un aviso a las 3 AM. */
 const FIRST_HOUR = 9
 const LAST_HOUR = 20
-
-/** Fecha y hora de Argentina; el Worker vive en UTC. */
-export function argentinaClock(now: Date): { date: string; hour: number; minute: number } {
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-CA", {
-      timeZone: TIME_ZONE,
-      year: "numeric", month: "2-digit", day: "2-digit",
-      hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-    }).formatToParts(now).map((p) => [p.type, p.value])
-  )
-  return {
-    date: `${parts.year}-${parts.month}-${parts.day}`,
-    hour: Number(parts.hour),
-    minute: Number(parts.minute),
-  }
-}
 
 /** El cron corre cada 5 minutos por el mercado; esto va una vez por hora. */
 export function shouldCheckReminders(now: Date): boolean {

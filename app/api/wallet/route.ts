@@ -1,3 +1,4 @@
+import { txKeyboard } from "@/lib/tx-actions"
 import { sameSecret } from "@/lib/secret"
 import { enforceRateLimit } from "@/lib/server-api"
 import { formatExpenseLine } from "@/lib/expense-message"
@@ -233,7 +234,8 @@ async function handle(supabase: BotClient, accounts: Account[], body: unknown): 
       note: merchant,
       balance: result.balance,
       title: TITLE,
-    })
+    }),
+    result.transactionId ? { reply_markup: txKeyboard(result.transactionId, "expense") } : {}
   )
   return {
     status: "registered",

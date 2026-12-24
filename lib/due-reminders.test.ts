@@ -1,6 +1,7 @@
 import { test, describe } from "node:test"
 import assert from "node:assert/strict"
-import { argentinaClock, dueReminders, shouldCheckReminders } from "./due-reminders.ts"
+import { argentinaClock } from "./argentina-time.ts"
+import { dueReminders, shouldCheckReminders } from "./due-reminders.ts"
 import type { DueItem } from "./finance-data.ts"
 
 const item = (dueDate: string, overrides: Partial<DueItem> = {}): DueItem => ({

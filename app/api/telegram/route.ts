@@ -8,13 +8,17 @@ import {
   type IncomingUpdate,
 } from "@/lib/telegram"
 import { callTelegram, sendMessage, editMessage, allowedChatId as configuredChatId } from "@/lib/telegram-api"
-import { connect, registerExpense, type BotClient } from "@/lib/bot-session"
+import { isQuestion } from "@/lib/anotar"
+import { answerBalance, answerMovements, readQuestion } from "@/lib/bot-questions"
+import { connect, readTransactions, registerExpense, type BotClient } from "@/lib/bot-session"
 import { readMailChoice } from "@/lib/mail-movements"
 import { handleMailChoice } from "@/lib/mail-session"
+import { readTxChoice, txKeyboard } from "@/lib/tx-actions"
+import { handleTxChoice } from "@/lib/tx-session"
 import type { Account } from "@/lib/finance-data"
 
 /**
- * Webhook del bot de Telegram. Registra gastos, y nada más.
+ * Webhook del bot de Telegram. Registra gastos, los corrige y contesta cuánto llevás.
  *
  * Tres cosas que explican la forma del archivo:
  *
@@ -31,12 +35,15 @@ import type { Account } from "@/lib/finance-data"
 
 type Client = BotClient
 
-async function register(supabase: Client, account: Account, amount: number, note: string): Promise<string> {
+async function register(supabase: Client, account: Account, amount: number, note: string) {
   const result = await registerExpense(supabase, account, amount, note)
   // Los mensajes del RPC ya vienen escritos en castellano y para leer
   // ("Saldo insuficiente en X: te faltan Y"), así que los pasamos tal cual.
-  if (!result.ok) return `❌ No pude registrarlo.\n\n${result.error}`
-  return formatRegistered({ amount, account, category: result.category, note, balance: result.balance })
+  if (!result.ok) return { text: `❌ No pude registrarlo.\n\n${result.error}`, extra: {} }
+  return {
+    text: formatRegistered({ amount, account, category: result.category, note, balance: result.balance }),
+    extra: result.transactionId ? { reply_markup: txKeyboard(result.transactionId, "expense") } : {},
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -82,13 +89,26 @@ async function handleChoice(supabase: Client, incoming: IncomingUpdate, accounts
   if (keyboardMessageId) await editMessage(chatId, keyboardMessageId, "⏳ Registrando…")
 
   const result = await register(supabase, account, draft.amount, draft.note)
-  if (keyboardMessageId) await editMessage(chatId, keyboardMessageId, result)
-  else await sendMessage(chatId, result)
+  if (keyboardMessageId) await editMessage(chatId, keyboardMessageId, result.text, result.extra)
+  else await sendMessage(chatId, result.text, result.extra)
 }
 
 /** Llegó un mensaje de texto. */
 async function handleText(supabase: Client, incoming: IncomingUpdate, accounts: Account[]) {
   const { chatId, replyToMessageId } = incoming
+
+  // Primero la pregunta: "cuánto gasté en 2025" tiene un número y se leería como gasto.
+  if (isQuestion(incoming.text)) {
+    const question = readQuestion(incoming.text, new Date())
+    await sendMessage(
+      chatId,
+      question.kind === "balance"
+        ? answerBalance(accounts)
+        : answerMovements(question, await readTransactions(supabase, question.range.from))
+    )
+    return
+  }
+
   const parsed = parseExpenseMessage(incoming.text, accounts)
 
   // Citamos el mensaje del usuario: es lo que después permite reconstruir el
@@ -123,9 +143,11 @@ async function handleText(supabase: Client, incoming: IncomingUpdate, accounts: 
       })
       return
 
-    case "ok":
-      await sendMessage(chatId, await register(supabase, parsed.account, parsed.amount, parsed.note), quote)
+    case "ok": {
+      const result = await register(supabase, parsed.account, parsed.amount, parsed.note)
+      await sendMessage(chatId, result.text, { ...quote, ...result.extra })
       return
+    }
   }
 }
 
@@ -171,11 +193,21 @@ export async function POST(request: Request) {
       if (choice) {
         await handleMailChoice(supabase, accounts, incoming.chatId, incoming.keyboardMessageId, choice)
       }
+    } else if (incoming.txCallback) {
+      if (incoming.callbackQueryId) {
+        await callTelegram("answerCallbackQuery", { callback_query_id: incoming.callbackQueryId })
+      }
+      const choice = readTxChoice(incoming.txCallback)
+      if (choice && incoming.keyboardMessageId) {
+        await handleTxChoice(supabase, accounts, incoming.chatId, incoming.keyboardMessageId, choice)
+      }
     } else if (incoming.chosenAccountId) await handleChoice(supabase, incoming, accounts)
     else await handleText(supabase, incoming, accounts)
   } catch (error) {
     console.error("[telegram] el update falló:", error)
-    await sendMessage(incoming.chatId, "❌ Algo se rompió de mi lado. El gasto no quedó registrado.")
+    await sendMessage(incoming.chatId, incoming.txCallback
+      ? "❌ Algo se rompió de mi lado. Fijate en la app cómo quedó ese movimiento."
+      : "❌ Algo se rompió de mi lado. El gasto no quedó registrado.")
   }
 
   // Siempre 200: un reintento de Telegram registraría el gasto dos veces.

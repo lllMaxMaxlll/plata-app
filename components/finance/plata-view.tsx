@@ -1,9 +1,11 @@
 "use client"
 
+import { argentinaClock } from "@/lib/argentina-time"
 import { isEarning, isSpending } from "@/lib/cash-flow"
+import { detectSubscriptions, subscriptionTotals } from "@/lib/subscriptions"
 import { useMemo, useState } from "react"
 import Link from "next/link"
-import { ArrowLeftRight, Download, Plus, Target } from "lucide-react"
+import { ArrowLeftRight, Plus, Target } from "lucide-react"
 import { formatCompact, formatShort } from "@/lib/finance-data"
 import { ROUTES } from "@/lib/routes"
 import { cn } from "@/lib/utils"
@@ -33,7 +35,7 @@ export function PlataView() {
         <div className="space-y-6">
           <WhereItIs />
           <Tiles />
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 gap-2">
             <Button variant="outline" onClick={ui.handleOpenExchange} className="h-auto flex-col gap-1 py-2.5 text-xs">
               <ArrowLeftRight />
               Cambio
@@ -42,15 +44,12 @@ export function PlataView() {
               <Plus />
               Cuenta
             </Button>
-            <Button variant="outline" onClick={ui.handleOpenExport} className="h-auto flex-col gap-1 py-2.5 text-xs">
-              <Download />
-              Exportar
-            </Button>
           </div>
         </div>
 
         <div className="space-y-6">
           <WhereItGoes />
+          <Subscriptions />
           <Goals />
         </div>
       </div>
@@ -264,6 +263,41 @@ function WhereItGoes() {
           ))}
         </ul>
       )}
+    </section>
+  )
+}
+
+/** Lo que se renueva solo todos los meses, leído de los movimientos. */
+function Subscriptions() {
+  const { transactions } = useFinance()
+  const { mask } = useUI()
+  const [today] = useState(() => argentinaClock(new Date()).date)
+  const items = useMemo(() => detectSubscriptions(transactions, today), [transactions, today])
+  if (items.length === 0) return null
+
+  const totals = subscriptionTotals(items)
+  const total = (["ARS", "USD"] as const)
+    .filter((c) => totals[c] > 0)
+    .map((c) => mask(formatShort(totals[c], c)))
+    .join(" + ")
+
+  return (
+    <section>
+      <BlockHeader title="Suscripciones" href={ROUTES.activity.href} linkLabel="movimientos" />
+      <div className="rounded-2xl border-2 border-border bg-card px-3.5 py-2">
+        <p className="py-1.5 text-sm">
+          <b className="text-lg font-extrabold tracking-tight">{total}</b> por mes
+        </p>
+        <ul className="divide-y-[1.5px] divide-dashed divide-border border-t-[1.5px] border-dashed border-border">
+          {items.map((item) => (
+            <li key={`${item.name}-${item.currency}`} className="flex items-center gap-2 py-2 text-sm">
+              <span className="min-w-0 flex-1 truncate font-semibold">{item.name}</span>
+              {item.increase !== null && <Pill tone="coral">subió {Math.round(item.increase * 100)}%</Pill>}
+              <span className="font-mono text-xs font-semibold">{mask(formatShort(item.amount, item.currency))}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
     </section>
   )
 }

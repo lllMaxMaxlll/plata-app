@@ -4,7 +4,7 @@ import { useMemo, useState } from "react"
 import Link from "next/link"
 import { addDays, format, isSameDay, parseISO } from "date-fns"
 import { es } from "date-fns/locale"
-import { CalendarClock, Car, Plus } from "lucide-react"
+import { Car, Pencil, Plus, RotateCcw } from "lucide-react"
 import { formatShort, type DueItem } from "@/lib/finance-data"
 import type { AgendaItem } from "@/lib/agenda"
 import { ROUTES, vehicleServiceHref } from "@/lib/routes"
@@ -21,14 +21,15 @@ import { VencimientoSheet } from "./vencimiento-sheet"
 /**
  * Agenda: todo lo que tiene fecha o kilometraje, en una sola línea de tiempo.
  * Los vencimientos se pagan desde la tarjeta; el service del vehículo lleva a
- * su ficha. La pantalla completa de cada uno sigue a un toque.
+ * su ficha. Abajo está la lista completa, que es donde se editan.
  */
 export function AgendaView() {
   const { mask } = useUI()
   const agenda = useAgenda(30)
   const [now] = useState(() => new Date())
   const [paying, setPaying] = useState<DueItem | null>(null)
-  const [creating, setCreating] = useState(false)
+  // null: cerrado. "new": uno nuevo. Si no, el que se edita.
+  const [editing, setEditing] = useState<DueItem | "new" | null>(null)
 
   const week = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(now, i)), [now])
   const busyDays = useMemo(
@@ -61,7 +62,7 @@ export function AgendaView() {
         route="agenda"
         description="Vencimientos y services en una sola línea de tiempo."
         actions={
-          <Button size="sm" onClick={() => setCreating(true)}>
+          <Button size="sm" onClick={() => setEditing("new")}>
             <Plus />
             Vencimiento
           </Button>
@@ -98,16 +99,10 @@ export function AgendaView() {
             </p>
           </section>
 
-          <div className="grid grid-cols-2 gap-2">
-            <Button render={<Link href={ROUTES.dueItems.href} />} nativeButton={false} variant="outline">
-              <CalendarClock />
-              Vencimientos
-            </Button>
-            <Button render={<Link href={ROUTES.vehicles.href} />} nativeButton={false} variant="outline">
-              <Car />
-              Vehículos
-            </Button>
-          </div>
+          <Button render={<Link href={ROUTES.vehicles.href} />} nativeButton={false} variant="outline" className="w-full">
+            <Car />
+            Vehículos
+          </Button>
         </aside>
 
         <div className="space-y-6 lg:col-start-1 lg:row-start-1">
@@ -130,12 +125,66 @@ export function AgendaView() {
               </section>
             ))
           )}
+          <AllDueItems onEdit={setEditing} />
         </div>
       </div>
 
       <PayVencimientoModal open={paying !== null} onClose={() => setPaying(null)} item={paying} />
-      <VencimientoSheet open={creating} onClose={() => setCreating(false)} item={null} />
+      <VencimientoSheet open={editing !== null} onClose={() => setEditing(null)} item={editing === "new" ? null : editing} />
     </div>
+  )
+}
+
+const FREQUENCY_LABELS: Record<DueItem["frequency"], string> = {
+  monthly: "mensual",
+  biweekly: "quincenal",
+  yearly: "anual",
+  one_time: "única vez",
+}
+
+/** Todos los vencimientos cargados, también los lejanos y los pagados: acá se editan. */
+function AllDueItems({ onEdit }: { onEdit: (item: DueItem) => void }) {
+  const { dueItems, markDueItemAsPending } = useFinance()
+  const { mask } = useUI()
+  const items = useMemo(
+    () =>
+      [...dueItems].sort(
+        (a, b) => Number(a.status === "paid") - Number(b.status === "paid") || a.dueDate.localeCompare(b.dueDate)
+      ),
+    [dueItems]
+  )
+  if (items.length === 0) return null
+
+  return (
+    <section>
+      <h2 className="mb-2 font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+        Todos los vencimientos
+      </h2>
+      <ul className="divide-y-[1.5px] divide-dashed divide-border rounded-2xl border-2 border-border bg-card px-3.5">
+        {items.map((item) => {
+          const paid = item.status === "paid"
+          return (
+            <li key={item.id} className="flex items-center gap-2 py-2.5">
+              <span className={cn("min-w-0 flex-1", paid && "text-muted-foreground")}>
+                <span className="block truncate text-sm font-bold">{item.title}</span>
+                <span className="block font-mono text-[11px] text-muted-foreground">
+                  {paid ? "pagado" : `vence ${format(parseISO(item.dueDate), "d/M/yyyy")}`} · {FREQUENCY_LABELS[item.frequency]}
+                </span>
+              </span>
+              <span className="font-mono text-sm font-semibold">{mask(formatShort(item.amount, item.currency))}</span>
+              {paid && (
+                <Button size="icon-sm" variant="ghost" onClick={() => void markDueItemAsPending(item.id)} aria-label={`Marcar ${item.title} como pendiente`}>
+                  <RotateCcw />
+                </Button>
+              )}
+              <Button size="icon-sm" variant="ghost" onClick={() => onEdit(item)} aria-label={`Editar ${item.title}`}>
+                <Pencil />
+              </Button>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
   )
 }
 

@@ -31,6 +31,8 @@ export interface IncomingUpdate {
   chosenAccountId?: string
   /** Sólo en callbacks de un movimiento por correo: el `callback_data` entero. */
   mailCallback?: string
+  /** Sólo en callbacks de un movimiento ya registrado: el `callback_data` entero. */
+  txCallback?: string
   /** Sólo en callbacks: hay que contestarle a Telegram que recibimos el tap. */
   callbackQueryId?: string
   /** El mensaje del usuario, para responderle citándolo. */
@@ -84,13 +86,13 @@ export function readUpdate(update: unknown): IncomingUpdate | null {
     const data = callback.data
     const original = callback.message?.reply_to_message
     if (typeof chatId !== "number" || typeof data !== "string") return null
-    // Los botones de los movimientos por correo no citan ningún mensaje: todo
-    // lo que hace falta está en la base, bajo el id que trae el botón.
-    if (data.startsWith("m:")) {
+    // Los botones de un movimiento no citan ningún mensaje: todo lo que hace
+    // falta está en la base, bajo el id que trae el botón.
+    if (data.startsWith("m:") || data.startsWith("t:")) {
       return {
         chatId,
         text: "",
-        mailCallback: data,
+        ...(data.startsWith("m:") ? { mailCallback: data } : { txCallback: data }),
         callbackQueryId: typeof callback.id === "string" ? callback.id : undefined,
         keyboardMessageId:
           typeof callback.message?.message_id === "number" ? callback.message.message_id : undefined,
@@ -164,5 +166,10 @@ export function formatHelp(): string {
     "• $12.500,50 gas camuzzi mercado pago",
     "",
     "Entiendo lucas, palos y k. Si no me decís la cuenta, te pregunto.",
+    "",
+    "También podés preguntarme:",
+    "• cuánto llevo en comida",
+    "• cuánto gasté el mes pasado",
+    "• cuánto tengo",
   ].join("\n")
 }

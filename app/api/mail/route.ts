@@ -6,6 +6,7 @@ import { askMovement, resolveMovement, toMovement } from "@/lib/mail-session"
 import { sameSecret } from "@/lib/secret"
 import { enforceRateLimit } from "@/lib/server-api"
 import { allowedChatId, sendMessage } from "@/lib/telegram-api"
+import { txKeyboard } from "@/lib/tx-actions"
 import { resolveWalletAccount } from "@/lib/wallet"
 
 /**
@@ -67,7 +68,8 @@ async function ingest(supabase: BotClient, accounts: Account[], event: MailEvent
       if (chat) {
         await sendMessage(
           chat,
-          `✅ ${formatCurrency(event.amount, event.currency)} · ${event.note}\n${category} · ${account.name} · ${formatWhen(event.occurredAt)}`
+          `✅ ${formatCurrency(event.amount, event.currency)} · ${event.note}\n${category} · ${account.name} · ${formatWhen(event.occurredAt)}`,
+          { reply_markup: txKeyboard(result.transactionId, "expense") }
         )
       }
       return done("registered")

@@ -15,8 +15,8 @@
  * relevancia; nunca escribe la respuesta.
  */
 
-import type { Transaction } from "@/lib/finance-data"
-import { normalizeText } from "@/lib/categorize"
+import type { Transaction } from "./finance-data.ts"
+import { normalizeText } from "./categorize.ts"
 
 /** bge-m3 devuelve vectores de 1024 dimensiones. El índice se crea con esto. */
 export const EMBEDDING_DIMENSIONS = 1024

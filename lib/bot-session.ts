@@ -1,9 +1,10 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js"
 import { matchByRules } from "@/lib/categorize"
 import { classifyNote } from "@/lib/categorize-model"
-import { toAccount } from "@/lib/supabase/mappers"
+import { fetchAll } from "@/lib/fetch-all"
+import { toAccount, toTransaction } from "@/lib/supabase/mappers"
 import type { Database } from "@/lib/database.types"
-import type { Account } from "@/lib/finance-data"
+import type { Account, Transaction } from "@/lib/finance-data"
 
 /**
  * La sesión con la que los canales automáticos (el bot de Telegram, el atajo
@@ -115,6 +116,21 @@ export async function connect(): Promise<{ supabase: BotClient; accounts: Accoun
     const supabase = clientFor(fresh)
     return { supabase, accounts: await loadAccounts(supabase) }
   }
+}
+
+/** Los movimientos desde un día de Argentina ("2026-12-01"), del más nuevo al más viejo. */
+export async function readTransactions(supabase: BotClient, sinceDay: string): Promise<Transaction[]> {
+  const { data, error } = await fetchAll((from, to) =>
+    supabase
+      .from("transactions")
+      .select("*")
+      .gte("occurred_at", `${sinceDay}T00:00:00-03:00`)
+      .order("occurred_at", { ascending: false })
+      .order("id")
+      .range(from, to)
+  )
+  if (error) throw new Error(`no se pudieron leer los movimientos: ${error.message}`)
+  return (data ?? []).map(toTransaction)
 }
 
 async function loadExpenseCategories(supabase: BotClient): Promise<string[]> {

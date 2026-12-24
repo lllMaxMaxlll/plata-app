@@ -46,8 +46,13 @@ export function sendMessage(
   return callTelegram("sendMessage", { chat_id: chatId, text, ...extra })
 }
 
-export function editMessage(chatId: number, messageId: number, text: string) {
+export function editMessage(
+  chatId: number,
+  messageId: number,
+  text: string,
+  extra: Record<string, unknown> = {}
+) {
   // Sin `reply_markup` los botones desaparecen, que es la idea: una vez
   // elegida la cuenta, el teclado no debería poder volver a tocarse.
-  return callTelegram("editMessageText", { chat_id: chatId, message_id: messageId, text })
+  return callTelegram("editMessageText", { chat_id: chatId, message_id: messageId, text, ...extra })
 }

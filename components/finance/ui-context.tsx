@@ -16,7 +16,6 @@ interface UIContextType {
   anotarOpen: boolean
   accountOpen: boolean
   exchangeOpen: boolean
-  exportOpen: boolean
   categoriesOpen: boolean
   securityOpen: boolean
   editingAccount: Account | null
@@ -30,8 +29,6 @@ interface UIContextType {
   handleEditTransaction: (tx: Transaction) => void
   handleOpenExchange: () => void
   handleCloseExchange: () => void
-  handleOpenExport: () => void
-  handleCloseExport: () => void
   handleOpenCategories: () => void
   handleCloseCategories: () => void
   handleOpenSecurity: () => void
@@ -58,7 +55,6 @@ export function UIProvider({ children }: { children: ReactNode }) {
   const [anotarOpen, setAnotarOpen] = useState(false)
   const [accountOpen, setAccountOpen] = useState(false)
   const [exchangeOpen, setExchangeOpen] = useState(false)
-  const [exportOpen, setExportOpen] = useState(false)
   const [categoriesOpen, setCategoriesOpen] = useState(false)
   const [securityOpen, setSecurityOpen] = useState(false)
   const [editingAccount, setEditingAccount] = useState<Account | null>(null)
@@ -146,14 +142,6 @@ export function UIProvider({ children }: { children: ReactNode }) {
     setExchangeOpen(false)
   }
 
-  function handleOpenExport() {
-    setExportOpen(true)
-  }
-
-  function handleCloseExport() {
-    setExportOpen(false)
-  }
-
   function handleOpenCategories() {
     setCategoriesOpen(true)
   }
@@ -187,7 +175,6 @@ export function UIProvider({ children }: { children: ReactNode }) {
         anotarOpen,
         accountOpen,
         exchangeOpen,
-        exportOpen,
         categoriesOpen,
         securityOpen,
         editingAccount,
@@ -200,8 +187,6 @@ export function UIProvider({ children }: { children: ReactNode }) {
         handleEditTransaction,
         handleOpenExchange,
         handleCloseExchange,
-        handleOpenExport,
-        handleCloseExport,
         handleOpenCategories,
         handleCloseCategories,
         handleOpenSecurity,

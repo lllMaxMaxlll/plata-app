@@ -15,7 +15,6 @@ import { AddAccountSheet } from "@/components/finance/add-account-sheet"
 import { ManageCategoriesSheet } from "@/components/finance/manage-categories-sheet"
 import { SecuritySheet } from "@/components/finance/security-sheet"
 import { CurrencyExchangeSheet } from "@/components/finance/currency-exchange-sheet"
-import { ExportSheet } from "@/components/finance/export-sheet"
 import { Button } from "@/components/ui/button"
 import { Wordmark } from "@/components/finance/app-icon"
 import {
@@ -249,10 +248,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       <CurrencyExchangeSheet
         open={ui.exchangeOpen}
         onClose={ui.handleCloseExchange}
-      />
-      <ExportSheet
-        open={ui.exportOpen}
-        onClose={ui.handleCloseExport}
       />
     </>
   )
