@@ -275,24 +275,42 @@ Puesta en marcha:
 6. `systemctl --user enable --now plata-correo.timer` lo deja corriendo cada 5
    minutos. El registro: `journalctl --user -u plata-correo`.
 
-#### App para la laptop
+#### App para la laptop (sin internet)
 
-`escritorio/` es EN MANO en su propia ventana para Fedora con GNOME (Rust y
-Tauri), con PIN y un panel para la revisión del correo. Se instala o actualiza con
-`./escritorio/instalar.sh`; la web de adentro es la de producción, así que los
-cambios de la app no necesitan reinstalarla.
+`nativa/` es EN MANO para Fedora con GNOME, en Rust con GTK4 y libadwaita. No muestra la
+web: baja una copia de tus datos y hace las cuentas ahí, así que se consulta sin
+internet. Por ahora sólo lee; cargar movimientos sigue siendo por la web, el bot
+o el atajo. Se instala con `./nativa/instalar.sh` (antes,
+`sudo dnf install gtk4-devel libadwaita-devel`).
 
-- **PIN** de 6 a 12 números al abrir. A los cinco intentos fallidos se borra la
-  sesión guardada y hay que entrar con la cuenta.
-- **Se bloquea** con `Ctrl+L`, al bloquear la pantalla, al suspender y tras diez
-  minutos sin usarla. Lo que estabas escribiendo sin guardar se pierde.
-- **En el disco** sólo queda la sesión, cifrada con el PIN y una clave del llavero
-  de GNOME. El resto de la web corre en modo privado.
-- **Correo** (`Ctrl+M`): última revisión, avisos, lo que falta mandar, revisar ahora
-  y pausar. Usa el agente de arriba, que sigue andando con la app cerrada.
+- **Qué muestra:** hoy, movimientos (por día o en tabla, con filtros y búsqueda),
+  cuentas, en qué se va, acciones y planes.
+- **Dónde guarda:** `~/.local/share/en-mano-nativa/`. La base es SQLite cifrado
+  (SQLCipher) con una clave al azar; esa clave y la sesión quedan en `secretos.json`,
+  cifradas con el PIN y una clave del llavero de GNOME. Cinco PIN errados borran todo;
+  en la nube no se borra nada.
+- **Cuándo sincroniza:** al abrir, al volver a la ventana, cada 5 minutos y con Ctrl+R.
+  Baja todo y lo reemplaza en una sola transacción.
+- **Atajos:** Ctrl+1 a 6 cambia de pantalla, Ctrl+F busca, Ctrl+H oculta importes,
+  Ctrl+L bloquea.
 
-La web no puede usar los comandos de la laptop: sólo el panel local tiene permiso
-(`escritorio/capabilities/panel.json`). Pruebas: `cargo test` en esa carpeta.
+**Planes de compra y venta.** El botón "Armar un plan" abre Claude Code con
+[Vibe-Trading](https://github.com/HKUDS/Vibe-Trading) y pide qué hacer con cada acción.
+Necesita `claude` con la sesión iniciada, `bwrap` y `uv`.
+
+- **Qué se manda:** a Claude, las tenencias y los dólares para invertir. A las fuentes
+  de mercado, lo que Claude consulta: los símbolos.
+- **Qué puede hacer:** consultar mercado y nada más. Claude corre sin herramientas propias
+  y con 9 de las de Vibe-Trading, todas de lectura; Vibe-Trading corre aislado con `bwrap`,
+  sin ver tu carpeta personal. No pone órdenes.
+- **Qué revisa la app:** que los niveles y montos tengan sentido y que la comisión de
+  ARQ (0,2%, mínimo US$1, al comprar y al vender) no se coma la ganancia. Si algo no
+  cierra, lo marca en vez de ofrecerlo.
+- **Avisos:** "Avisarme en estos niveles" guarda el stop y el objetivo en el radar de la
+  web (sección 8), que avisa por push o Telegram con la laptop apagada.
+
+Las reglas de cálculo (`nativa/src/plata.rs`) repiten las de `lib/`: si cambia una,
+cambia la otra. Pruebas: `cargo test` en esa carpeta.
 
 ### 7. Compilar para Producción
 Para validar y generar una compilación optimizada:

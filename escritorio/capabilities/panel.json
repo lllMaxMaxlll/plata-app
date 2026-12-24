@@ -1,8 +1,0 @@
-{
-  "identifier": "panel",
-  "windows": ["panel"],
-  "permissions": [
-    "allow-estado", "allow-crear", "allow-desbloquear", "allow-olvidar", "allow-ver-web",
-    "allow-correo-estado", "allow-correo-pendientes", "allow-correo-sync", "allow-correo-pausar"
-  ]
-}

@@ -1,0 +1,85 @@
+/* Las reglas de docs/en-mano-perla.md: lima sólo para la acción, tinta para lo
+   elegido, coral para lo urgente y sombra dura para lo que importa. Los colores
+   los pone `ui/estilo.rs` según el tema. */
+window, .fondo { background: var(--fondo); color: var(--texto); font-family: "Bricolage Grotesque", sans-serif; font-size: 14px; }
+.sidebar-pane, .content-pane { background: var(--fondo); }
+headerbar { background: transparent; box-shadow: none; }
+
+.titulo { font-size: 24px; font-weight: 800; letter-spacing: -0.5px; }
+.subtitulo { font-size: 16px; font-weight: 800; letter-spacing: -0.3px; }
+.marca { font-size: 40px; font-weight: 800; letter-spacing: -1px; }
+.logo { font-size: 19px; font-weight: 800; letter-spacing: -0.5px; }
+.cifra { font-size: 40px; font-weight: 800; letter-spacing: -1.5px; }
+.cifra-media { font-size: 20px; font-weight: 800; letter-spacing: -0.5px; }
+.numero { font-family: "JetBrains Mono", monospace; font-size: 13px; font-weight: 600; }
+.fuerte { font-weight: 600; }
+.suave { color: var(--suave); font-size: 13px; }
+.verde { color: var(--verde); }
+.error { color: var(--error); font-weight: 600; }
+.chico { font-size: 12px; }
+.rotulo { font-family: "JetBrains Mono", monospace; font-size: 12px; color: var(--suave); }
+.vacio { padding: 14px 0; }
+.pastilla { border: 1.5px solid var(--borde); border-radius: 99px; padding: 1px 8px; font-size: 12px; font-weight: 600; }
+.pastilla.elegida { background: var(--texto); color: var(--fondo); border-color: var(--texto); }
+.pildora { background: var(--tarjeta); border: 2px solid var(--borde); border-radius: 14px; padding: 2px 4px 2px 12px; }
+.medidor { background: var(--tarjeta); border: 2px solid var(--borde); border-radius: 99px; }
+.dia { padding: 14px 4px 6px 4px; }
+
+/* El cuadradito con ícono de las listas. */
+.mosaico { border: 2px solid var(--borde); border-radius: 10px; }
+.mosaico.apagado { background: var(--superficie); }
+.mosaico.verde { background: color-mix(in srgb, var(--verde) 15%, transparent); }
+.mosaico.coral { background: var(--coral); }
+.mosaico.uva { background: #d0c2e7; }
+
+/* Mientras baja la primera copia late la forma de la pantalla; después, los importes. */
+@keyframes pulso { 0% { opacity: 1; } 50% { opacity: 0.45; } 100% { opacity: 1; } }
+.hueso { background: var(--superficie); border-radius: 10px; }
+.hueso, .latido, .cargando .cifra, .cargando .cifra-media, .cargando .pildora .numero {
+  animation: pulso 1.8s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+.latido { background: var(--lima); border: 2px solid var(--linea); border-radius: 99px; }
+
+.tarjeta { background: var(--tarjeta); border: 2px solid var(--borde); border-radius: 18px; padding: 16px; }
+.principal { border-color: var(--linea); box-shadow: 4px 4px 0 var(--sombra); margin: 0 4px 4px 0; }
+.renglon { padding: 9px 0; border-top: 1.5px dashed var(--borde); }
+.renglon.primero { border-top: none; }
+.tarjeta.lista { padding: 3px 14px; }
+
+/* La lista por día: cada fila es un pedazo de la tarjeta. */
+.por-dia { background: transparent; padding-right: 14px; }
+.por-dia > row { padding: 0; background: transparent; }
+.pedazo { background: var(--tarjeta); border: 0 solid var(--borde); border-left-width: 2px; border-right-width: 2px; padding: 0 14px; }
+.pedazo.arriba { border-top-width: 2px; border-top-left-radius: 18px; border-top-right-radius: 18px; }
+.pedazo.abajo { border-bottom-width: 2px; border-bottom-left-radius: 18px; border-bottom-right-radius: 18px; }
+
+button { border-radius: 14px; font-weight: 700; }
+button.accion { background: var(--lima); color: #141414; border: 2px solid var(--linea); box-shadow: 3px 3px 0 var(--sombra); min-height: 40px; margin: 0 3px 3px 0; }
+button.accion:active { box-shadow: none; }
+button.contorno { background: var(--tarjeta); border: 2px solid var(--control); min-height: 36px; }
+button.fila { background: transparent; padding: 0; border-radius: 18px; font-weight: 400; }
+button.fila:hover { background: var(--superficie); }
+button.enlace { font-size: 13px; font-weight: 600; min-height: 24px; padding: 0 6px; }
+toggle-group { background: var(--tarjeta); border: 2px solid var(--control); border-radius: 99px; padding: 0; }
+toggle-group > toggle { font-size: 13px; font-weight: 600; min-height: 26px; padding: 0 12px; border-radius: 99px; }
+toggle-group > toggle:checked { background: var(--texto); color: var(--fondo); box-shadow: none; }
+toggle-group > separator { background: none; }
+button:focus-visible, entry:focus-within, row:focus-visible { outline: 3px solid var(--foco); outline-offset: 1px; }
+
+entry { background: var(--tarjeta); border: 2px solid var(--control); border-radius: 14px; min-height: 36px; }
+entry.pin { font-family: "JetBrains Mono", monospace; font-size: 24px; font-weight: 700; letter-spacing: 6px; min-height: 48px; }
+dropdown > button { background: var(--tarjeta); border: 2px solid var(--control); min-height: 32px; font-weight: 600; }
+
+.navegacion { background: transparent; }
+.navegacion row { border-radius: 14px; margin: 2px 10px; padding: 10px 12px; font-weight: 700; }
+.navegacion row:selected { background: var(--texto); color: var(--fondo); }
+
+columnview, columnview listview { background: var(--tarjeta); }
+columnview header button, columnview header button * { opacity: 1; }
+columnview listview row > cell { padding: 0 6px; }
+columnview header button { background: var(--tarjeta); border-radius: 0; font-size: 13px; color: var(--suave); }
+columnview listview row { border-bottom: 1px solid var(--borde); }
+columnview listview row:hover { background: var(--superficie); }
+columnview listview row:selected { background: var(--superficie); color: var(--texto); }
+columnview header label { color: var(--suave); font-size: 13px; font-weight: 700; }
+.tarjeta button.fila { margin: 0 -8px; padding: 0 8px; border-radius: 10px; }

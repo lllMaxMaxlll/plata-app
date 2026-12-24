@@ -31,6 +31,5 @@ node_modules
 # Agente de correo (Rust)
 agente-correo/target/
 
-# App de escritorio (Tauri)
-escritorio/target/
-escritorio/gen/
+# App para la laptop
+nativa/target/
