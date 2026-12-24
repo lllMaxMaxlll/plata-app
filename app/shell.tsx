@@ -1,6 +1,6 @@
 "use client"
 
-import { ReactNode, useEffect } from "react"
+import { ReactNode, useEffect, useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useFinance } from "@/components/finance/finance-provider"
@@ -9,12 +9,6 @@ import { AuthView } from "@/components/finance/auth-view"
 import { LoadingSkeleton } from "@/components/finance/loading-skeleton"
 import { BottomNav } from "@/components/finance/bottom-nav"
 import { MobileNavigation } from '@/components/finance/mobile-navigation'
-import { AnotarSheet } from "@/components/finance/anotar-sheet"
-import { TransactionSheet } from "@/components/finance/transaction-sheet"
-import { AddAccountSheet } from "@/components/finance/add-account-sheet"
-import { ManageCategoriesSheet } from "@/components/finance/manage-categories-sheet"
-import { SecuritySheet } from "@/components/finance/security-sheet"
-import { CurrencyExchangeSheet } from "@/components/finance/currency-exchange-sheet"
 import { Button } from "@/components/ui/button"
 import { Wordmark } from "@/components/finance/app-icon"
 import {
@@ -41,12 +35,44 @@ import { OfflineBanner, StaleDataBanner } from "@/components/finance/pwa-ui"
 const TAB_ICONS: Record<typeof NAV_GROUPS[number]['tab'], LucideIcon> = { home: Home, plata: Coins, agenda: CalendarDays, profile: User }
 const NAV = NAV_GROUPS.map(group => ({ ...group, Icon: TAB_ICONS[group.tab] }))
 
+/**
+ * Baja los formularios cuando la pantalla ya está lista, o antes si se abre uno.
+ *
+ * Con un import y no con `next/dynamic`: si la bajada falla (sin red, o justo
+ * después de un deploy), la app sigue andando en vez de caer en la pantalla de error.
+ */
+function useSheets(enabled: boolean, needed: boolean): ReactNode {
+  const [sheets, setSheets] = useState<ReactNode>(null)
+  useEffect(() => {
+    if (!enabled || sheets) return
+    let alive = true
+    const load = () => {
+      import("./sheets").then(
+        (module) => { if (alive) setSheets(<module.Sheets />) },
+        (error) => console.warn("No se pudieron cargar los formularios:", error)
+      )
+    }
+    const timer = setTimeout(load, needed ? 0 : 1000)
+    window.addEventListener("online", load)
+    return () => {
+      alive = false
+      clearTimeout(timer)
+      window.removeEventListener("online", load)
+    }
+  }, [enabled, needed, sheets])
+  return sheets
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
   const { user, loading, logout, totalsByCurrency } = useFinance()
   const ui = useUI()
   const pathname = usePathname()
   const isDesktop = useIsDesktop()
   const { handleOpenAnotar } = ui
+  const sheets = useSheets(
+    Boolean(user),
+    ui.anotarOpen || ui.txOpen || ui.accountOpen || ui.categoriesOpen || ui.securityOpen || ui.exchangeOpen
+  )
 
   // ⌘K / Ctrl+K abre Anotar desde cualquier pantalla: en escritorio es más
   // rápido que ir a buscar el botón.
@@ -230,29 +256,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       )}
 
       {/* Shared Dialogs / sheets */}
-      <AnotarSheet open={ui.anotarOpen} onClose={ui.handleCloseAnotar} />
-      <TransactionSheet
-        open={ui.txOpen}
-        onClose={ui.handleCloseTxSheet}
-        transaction={ui.editingTransaction}
-      />
-      <AddAccountSheet
-        open={ui.accountOpen}
-        onClose={ui.handleCloseAccountSheet}
-        account={ui.editingAccount}
-      />
-      <ManageCategoriesSheet
-        open={ui.categoriesOpen}
-        onClose={ui.handleCloseCategories}
-      />
-      <SecuritySheet
-        open={ui.securityOpen}
-        onClose={ui.handleCloseSecurity}
-      />
-      <CurrencyExchangeSheet
-        open={ui.exchangeOpen}
-        onClose={ui.handleCloseExchange}
-      />
+      {sheets}
     </>
   )
 }

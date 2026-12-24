@@ -212,6 +212,8 @@ const SETTINGS_PERSIST_DELAY_MS = 600
 /** Ventana para juntar avisos de Realtime antes de releer. */
 const REALTIME_BATCH_MS = 300
 
+const PRICES_REFRESH_MS = 30_000
+
 const AVATAR_BUCKET = "avatars"
 /** Una foto por usuario, siempre en la misma ruta: reemplazarla es un upsert. */
 const avatarPath = (uid: string) => `${uid}/avatar`
@@ -334,7 +336,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
 
   const applyDefaultAccounts = useCallback((next: DefaultAccounts) => {
     defaultAccountsRef.current = next
-    setStoredDefaultAccounts(next)
+    setStoredDefaultAccounts((current) => (current.ARS === next.ARS && current.USD === next.USD ? current : next))
   }, [])
 
   // Lo que hay que saber para que releer las preferencias no pise un cambio
@@ -395,7 +397,9 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     // El último usuario queda guardado para poder entrar sin conexión
     const applyUser = (next: User | null) => {
       writeLastUser(next)
-      setUser(next)
+      // Supabase avisa la sesión de nuevo en cada vuelta a la app: si es la misma
+      // persona, un objeto nuevo volvería a dibujar todas las pantallas.
+      setUser((current) => (JSON.stringify(current) === JSON.stringify(next) ? current : next))
     }
 
     const validateUser = () => supabase.auth.getUser().then(async ({ data, error }) => {
@@ -462,6 +466,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
 
   // Filas tal como llegaron, para saber si un aviso de Realtime trae algo nuevo.
   const rawRowsRef = useRef<Record<string, Row[]>>({})
+  const lastReadRef = useRef<Record<string, string>>({})
   const failedTablesRef = useRef(new Set<string>())
 
   const markTable = useCallback((key: string, failed: boolean) => {
@@ -476,7 +481,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       key: string,
       label: string,
       run: () => PromiseLike<{ data: T; error: any }>
-    ): Promise<{ owner: string; data: T } | undefined> => {
+    ): Promise<{ owner: string; data: T; changed: boolean } | undefined> => {
       const owner = uidRef.current
       if (!owner) return undefined
       const { data, error } = await withAuthRetry(supabase, run)
@@ -488,7 +493,12 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
         return undefined
       }
       if (Array.isArray(data)) rawRowsRef.current[key] = data
-      return { owner, data }
+      // Casi todas las relecturas traen lo mismo: sin cambios no se redibuja nada
+      // ni se vuelve a escribir la copia offline.
+      const serialized = JSON.stringify(data)
+      const changed = lastReadRef.current[key] !== serialized
+      lastReadRef.current[key] = serialized
+      return { owner, data, changed }
     },
     [supabase, markTable]
   )
@@ -497,7 +507,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     const result = await readTable("accounts", "las cuentas", () =>
       supabase.from("account_balances").select("*").order("name")
     )
-    if (!result) return
+    if (!result?.changed) return
     const rows = (result.data ?? []).map(toAccount)
     setAccounts(rows)
     keepSnapshot("accounts", result.owner, rows)
@@ -509,7 +519,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
         supabase.from("transactions").select("*").order("occurred_at", { ascending: false }).order("id").range(from, to)
       )
     )
-    if (!result) return
+    if (!result?.changed) return
     const rows = (result.data ?? []).map(toTransaction)
     setTransactions(rows)
     keepSnapshot("transactions", result.owner, rows)
@@ -520,6 +530,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       supabase.from("categories").select("*").order("name")
     )
     if (!result) return
+    if (!result.changed) return result.data ?? []
     const rows = (result.data ?? []).map(toCategory)
     setCategories(rows)
     keepSnapshot("categories", result.owner, rows)
@@ -530,7 +541,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     const result = await readTable("vehicles", "los vehículos", () =>
       supabase.from("vehicles").select("*").order("created_at", { ascending: false })
     )
-    if (!result) return
+    if (!result?.changed) return
     const rows = (result.data ?? []).map(toVehicle)
     setVehicles(rows)
     keepSnapshot("vehicles", result.owner, rows)
@@ -542,7 +553,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
         supabase.from("vehicle_logs").select("*").order("occurred_at", { ascending: false }).order("id").range(from, to)
       )
     )
-    if (!result) return
+    if (!result?.changed) return
     const rows = (result.data ?? []).map(toVehicleLog)
     setVehicleLogs(rows)
     keepSnapshot("vehicleLogs", result.owner, rows)
@@ -552,7 +563,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     const result = await readTable("dueItems", "los vencimientos", () =>
       supabase.from("due_items").select("*").order("due_date")
     )
-    if (!result) return
+    if (!result?.changed) return
     const rows = (result.data ?? []).map(toDueItem)
     setDueItems(rows)
     keepSnapshot("dueItems", result.owner, rows)
@@ -564,7 +575,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
         supabase.from("stock_trades").select("*").order("occurred_at", { ascending: false }).order("id").range(from, to)
       )
     )
-    if (!result) return
+    if (!result?.changed) return
     const rows = (result.data ?? []).map(toStockTransaction)
     setStockTransactions(rows)
     keepSnapshot("stockTransactions", result.owner, rows)
@@ -574,7 +585,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     const result = await readTable("watchlist", "las acciones seguidas", () =>
       supabase.from("watchlist").select("*").order("symbol")
     )
-    if (!result) return
+    if (!result?.changed) return
     const rows = (result.data ?? []).map(toWatchlistStock)
     setWatchlist(rows)
     keepSnapshot("watchlist", result.owner, rows)
@@ -599,7 +610,9 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     // guardarse, el aviso de Realtime vuelve a traer la fila.
     const localIsNewer =
       edits !== settingsEditsRef.current || persistTimerRef.current !== null || settingsWritesRef.current > 0
-    if (result.data && !localIsNewer) {
+    // Lo que no se aplicó tiene que poder aplicarse en la próxima lectura.
+    if (localIsNewer) delete lastReadRef.current.settings
+    else if (result.data && result.changed) {
       applySettingsRow(result.data)
       keepSnapshot("settings", result.owner, result.data)
     }
@@ -615,7 +628,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
         .order("priority", { ascending: true })
         .order("created_at", { ascending: true })
     )
-    if (!result) return
+    if (!result?.changed) return
     const rows = (result.data ?? []).map(toGoal)
     setGoals(rows)
     keepSnapshot("goals", result.owner, rows)
@@ -691,6 +704,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       applyDefaultAccounts(NO_DEFAULT_ACCOUNTS)
       setGoals([])
       rawRowsRef.current = {}
+      lastReadRef.current = {}
       failedTablesRef.current.clear()
       setSyncFailed(false)
       setSettingsLoaded(false)
@@ -1119,16 +1133,27 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  useEffect(() => {
-    const symbols = Array.from(
-      new Set([...watchlist.map((w) => w.symbol), ...stockTransactions.map((t) => t.symbol)])
-    )
-    if (symbols.length === 0) return
+  const symbolsKey = Array.from(
+    new Set([...watchlist.map((w) => w.symbol), ...stockTransactions.map((t) => t.symbol)])
+  ).sort().join(",")
 
-    fetchPrices(symbols)
-    const interval = setInterval(() => fetchPrices(symbols), 30000)
-    return () => clearInterval(interval)
-  }, [watchlist, stockTransactions, fetchPrices])
+  useEffect(() => {
+    if (!symbolsKey) return
+    let last = 0
+    // Con la app en segundo plano nadie mira los precios; al volver se ponen al día.
+    const refresh = () => {
+      if (document.visibilityState !== "visible" || Date.now() - last < PRICES_REFRESH_MS - 1000) return
+      last = Date.now()
+      void fetchPrices(symbolsKey.split(","))
+    }
+    refresh()
+    const interval = setInterval(refresh, PRICES_REFRESH_MS)
+    document.addEventListener("visibilitychange", refresh)
+    return () => {
+      clearInterval(interval)
+      document.removeEventListener("visibilitychange", refresh)
+    }
+  }, [symbolsKey, fetchPrices])
 
   const holdings = useMemo(() => {
     const map = new Map<string, { shares: number; totalCost: number }>()
