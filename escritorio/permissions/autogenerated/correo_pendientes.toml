@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-correo-pendientes"
+description = "Enables the correo_pendientes command without any pre-configured scope."
+commands.allow = ["correo_pendientes"]
+
+[[permission]]
+identifier = "deny-correo-pendientes"
+description = "Denies the correo_pendientes command without any pre-configured scope."
+commands.deny = ["correo_pendientes"]

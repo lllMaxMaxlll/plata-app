@@ -1,0 +1,62 @@
+/* Los colores y las reglas son los de docs/en-mano-perla.md. Se copian porque
+   esta ventana es local y no carga nada de la web. */
+@font-face { font-family: "Bricolage Grotesque"; src: url(bricolage.woff2); font-weight: 200 800; }
+@font-face { font-family: "JetBrains Mono"; src: url(jetbrains.woff2); font-weight: 100 800; }
+
+:root {
+  color-scheme: light dark;
+  --fondo: #f1f3ef; --tarjeta: #fcfdfb; --texto: #20271e; --suave: #5c6657;
+  --borde: #c4cebe; --control: #85917e; --linea: #141414; --sombra: #141414;
+  --lima: #d4ff3a; --tinta: #141414; --error: #b03221; --foco: #537520;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fondo: #181a18; --tarjeta: #232622; --texto: #f2f0e8; --suave: #b6bbae;
+    --borde: #51594d; --control: #7d8877; --linea: #b6bbae; --sombra: #5d6658;
+    --lima: #c6e76b; --error: #ffb29d; --foco: #c6e76b;
+  }
+}
+
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+body { background: var(--fondo); color: var(--texto); font: 14px/1.45 "Bricolage Grotesque", system-ui, sans-serif; }
+main { max-width: 480px; margin: 0 auto; padding: 24px; }
+h1 { font-size: 24px; font-weight: 800; letter-spacing: -0.03em; }
+h2 { font-size: 16px; font-weight: 800; letter-spacing: -0.02em; }
+.detalle { color: var(--suave); font-size: 13px; }
+.error { color: var(--error); font-weight: 600; }
+.error:empty, .detalle:empty { display: none; }
+
+.tarjeta { background: var(--tarjeta); border: 2px solid var(--borde); border-radius: 18px; padding: 16px; }
+.principal { border-color: var(--linea); box-shadow: 4px 4px 0 var(--sombra); }
+
+button { font: inherit; font-weight: 700; min-height: 44px; padding: 0 16px; border-radius: 14px; cursor: pointer; color: var(--texto); }
+button:disabled { opacity: 0.55; cursor: default; }
+.accion { background: var(--lima); color: var(--tinta); border: 2px solid var(--linea); box-shadow: 3px 3px 0 var(--sombra); }
+.accion:active:enabled { transform: translate(3px, 3px); box-shadow: none; }
+.contorno { background: var(--tarjeta); border: 2px solid var(--control); }
+.enlace { background: none; border: 0; text-decoration: underline; text-underline-offset: 3px; font-weight: 600; }
+:focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; }
+.fila { display: flex; flex-wrap: wrap; gap: 10px; }
+
+#acceso { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+.marca { font-size: 40px; line-height: 1.1; margin-top: 8px; }
+.lema { font-weight: 600; margin-bottom: 18px; }
+#form-pin { width: 100%; display: grid; gap: 10px; }
+#repetir { display: grid; gap: 10px; }
+label { font-weight: 600; }
+input { width: 100%; height: 52px; border: 2px solid var(--control); border-radius: 14px; background: var(--fondo); color: var(--texto); font: 700 24px "JetBrains Mono", monospace; letter-spacing: 0.3em; text-align: center; }
+#olvide { margin-top: 8px; }
+#confirmar { display: grid; gap: 12px; width: 100%; }
+
+#correo header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+.logo { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 16px; }
+#correo section { margin-top: 20px; }
+#correo h2 { margin-bottom: 8px; }
+#correo .principal { display: grid; gap: 10px; }
+.grande { font-size: 24px; font-weight: 800; letter-spacing: -0.03em; }
+.lista { list-style: none; padding: 2px 16px; }
+.lista li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; overflow-wrap: anywhere; }
+.lista li + li { border-top: 1.5px dashed var(--borde); }
+.titulo { font-weight: 600; }
+.cifra { font: 600 13px "JetBrains Mono", monospace; white-space: nowrap; }

@@ -26,3 +26,10 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+# Fuentes de la app de escritorio
+
+`escritorio/ui/bricolage.woff2` (Bricolage Grotesque, Copyright 2022 The Bricolage
+Grotesque Project Authors) y `escritorio/ui/jetbrains.woff2` (JetBrains Mono,
+Copyright 2020 The JetBrains Mono Project Authors) se distribuyen bajo la SIL Open
+Font License 1.1: https://openfontlicense.org

@@ -18,7 +18,8 @@ use std::time::{Duration, SystemTime};
 const AYUDA: &str = "plata-correo revisar   muestra lo que falta mandar, sin mandar nada
 plata-correo sync      manda lo que falta
 
-Opciones: --config RUTA (default: ~/.config/plata-correo/config.toml)";
+Opciones: --config RUTA (default: ~/.config/plata-correo/config.toml)
+          --json        con revisar, la lista para otro programa";
 
 /// Un buzón tocado hace menos que esto puede tener un correo a medio escribir.
 const REPOSO: Duration = Duration::from_secs(15);
@@ -26,10 +27,12 @@ const REPOSO: Duration = Duration::from_secs(15);
 fn main() -> Result<()> {
     let mut comando = None;
     let mut ruta: Option<PathBuf> = None;
+    let mut json = false;
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--config" => ruta = Some(args.next().context("falta la ruta de --config")?.into()),
+            "--json" => json = true,
             "revisar" | "sync" if comando.is_none() => comando = Some(arg),
             _ => bail!("no entiendo “{arg}”\n\n{AYUDA}"),
         }
@@ -46,7 +49,11 @@ fn main() -> Result<()> {
     let (nuevos, firmas) = juntar(&config, &estado, saltear)?;
 
     if comando == "revisar" {
-        mostrar(&nuevos);
+        if json {
+            println!("{}", serde_json::to_string(&nuevos)?);
+        } else {
+            mostrar(&nuevos);
+        }
         return Ok(());
     }
     envio::mandar(&config, &mut estado, &nuevos)?;

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-ver-web"
+description = "Enables the ver_web command without any pre-configured scope."
+commands.allow = ["ver_web"]
+
+[[permission]]
+identifier = "deny-ver-web"
+description = "Denies the ver_web command without any pre-configured scope."
+commands.deny = ["ver_web"]

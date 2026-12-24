@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="es-AR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>EN MANO</title>
+    <link rel="stylesheet" href="estilo.css" />
+    <script src="panel.js" defer></script>
+  </head>
+  <body>
+    <main id="acceso" hidden>
+      <picture><source srcset="moneda-oscura.svg" media="(prefers-color-scheme: dark)" /><img src="moneda.svg" alt="" width="88" height="88" /></picture>
+      <h1 class="marca">EN MANO</h1>
+      <p class="lema">Tu plata, en claro.</p>
+      <form id="form-pin" class="tarjeta principal">
+        <h2 id="titulo-pin"></h2>
+        <p id="ayuda-pin" class="detalle"></p>
+        <label for="pin">PIN</label>
+        <input id="pin" type="password" inputmode="numeric" maxlength="12" autocomplete="off" required />
+        <div id="repetir" hidden>
+          <label for="pin2">Repetilo</label>
+          <input id="pin2" type="password" inputmode="numeric" maxlength="12" autocomplete="off" />
+        </div>
+        <p id="error-pin" class="error" role="alert"></p>
+        <button class="accion" type="submit"></button>
+      </form>
+      <button id="olvide" class="enlace" hidden>Olvidé el PIN</button>
+      <div id="confirmar" class="tarjeta" hidden>
+        <p>Se borra la sesión guardada en esta laptop. Creás otro PIN y entrás de nuevo con tu cuenta. Tus datos no se tocan.</p>
+        <div class="fila">
+          <button id="olvide-si" class="contorno">Borrar la sesión</button>
+          <button id="olvide-no" class="contorno">Cancelar</button>
+        </div>
+      </div>
+    </main>
+
+    <main id="correo" hidden>
+      <header>
+        <p class="logo"><picture><source srcset="moneda-oscura.svg" media="(prefers-color-scheme: dark)" /><img src="moneda.svg" alt="" width="24" height="24" /></picture> EN MANO</p>
+        <button id="volver" class="contorno">Volver a la app</button>
+      </header>
+      <h1>Correo</h1>
+      <p class="detalle">Los pagos que llegan por mail y se cargan solos.</p>
+      <section class="tarjeta principal">
+        <p id="correo-estado" class="grande" role="status">Mirando…</p>
+        <p id="correo-ultima" class="detalle"></p>
+        <div class="fila">
+          <button id="sync" class="accion">Revisar ahora</button>
+          <button id="pausar" class="contorno" hidden></button>
+        </div>
+        <p id="error-correo" class="error" role="alert"></p>
+      </section>
+      <section id="bloque-avisos" hidden>
+        <h2>Para mirar</h2>
+        <ul id="avisos" class="tarjeta lista"></ul>
+      </section>
+      <section>
+        <h2>Sin mandar</h2>
+        <ul id="pendientes" class="tarjeta lista"></ul>
+      </section>
+    </main>
+  </body>
+</html>

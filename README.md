@@ -275,6 +275,25 @@ Puesta en marcha:
 6. `systemctl --user enable --now plata-correo.timer` lo deja corriendo cada 5
    minutos. El registro: `journalctl --user -u plata-correo`.
 
+#### App para la laptop
+
+`escritorio/` es EN MANO en su propia ventana para Fedora con GNOME (Rust y
+Tauri), con PIN y un panel para la revisión del correo. Se instala o actualiza con
+`./escritorio/instalar.sh`; la web de adentro es la de producción, así que los
+cambios de la app no necesitan reinstalarla.
+
+- **PIN** de 6 a 12 números al abrir. A los cinco intentos fallidos se borra la
+  sesión guardada y hay que entrar con la cuenta.
+- **Se bloquea** con `Ctrl+L`, al bloquear la pantalla, al suspender y tras diez
+  minutos sin usarla. Lo que estabas escribiendo sin guardar se pierde.
+- **En el disco** sólo queda la sesión, cifrada con el PIN y una clave del llavero
+  de GNOME. El resto de la web corre en modo privado.
+- **Correo** (`Ctrl+M`): última revisión, avisos, lo que falta mandar, revisar ahora
+  y pausar. Usa el agente de arriba, que sigue andando con la app cerrada.
+
+La web no puede usar los comandos de la laptop: sólo el panel local tiene permiso
+(`escritorio/capabilities/panel.json`). Pruebas: `cargo test` en esa carpeta.
+
 ### 7. Compilar para Producción
 Para validar y generar una compilación optimizada:
 ```bash
