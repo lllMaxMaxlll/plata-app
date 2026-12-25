@@ -5,8 +5,7 @@ import { getApiAuthHeaders } from '@/lib/supabase/client'
 import { marketClock, type MarketReport, type MarketRule, type MarketSettings } from '@/lib/market-monitor'
 import type { MarketDelivery } from '@/lib/market-service'
 import { Button } from '@/components/ui/button'
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
-import { Field, FieldGroup, FieldLabel, FieldDescription } from '@/components/ui/field'
+import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { Badge } from '@/components/ui/badge'
@@ -89,12 +88,7 @@ export function MarketMonitorPanel({ symbols }: { symbols: string[] }) {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Radar de mercado</CardTitle>
-        <CardDescription>Antes de abrir, al cierre y cuando cambia tu riesgo. Acciones de EE. UU.; también podés seguir posiciones reales que tengas fuera de esta app.</CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-5">
+      <div className="flex flex-col gap-5">
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         {message && <p role="status" className="text-sm">{message}</p>}
         {!state || !draft ? (!error && <Skeleton className="h-20 w-full" />) : <>
@@ -103,7 +97,6 @@ export function MarketMonitorPanel({ symbols }: { symbols: string[] }) {
             <Badge variant="outline">{state.pushDevices} dispositivos push</Badge>
           </div>
           {!state.configured && <p className="text-sm text-muted-foreground">La vigilancia todavía requiere configurar almacenamiento y Finnhub en Cloudflare. No hay alertas automáticas funcionando hasta completar esa configuración.</p>}
-          <p className="text-xs text-muted-foreground">Resumen a las 08:00 de Nueva York y 5 minutos después del cierre (también cierres anticipados). Revisión cada 5 minutos, de 04:00 a 20:00 en días bursátiles. Noticias cada 15 minutos y calendario cada hora. Hasta 10 símbolos. Calendario NYSE 2026–2027.</p>
           <FieldGroup>
             <Field orientation="horizontal">
               <FieldLabel htmlFor="market-enabled">Vigilar mis símbolos</FieldLabel>
@@ -128,9 +121,9 @@ export function MarketMonitorPanel({ symbols }: { symbols: string[] }) {
               setMessage('Push desactivado en este dispositivo. Podés apagar toda la vigilancia con el interruptor y Guardar.')
             })}>Desactivar push aquí</Button>
           </div>
-          <p className="text-xs text-muted-foreground">En iPhone: instalá la app en la pantalla de inicio, abrila desde su ícono y tocá Activar push. Telegram se usa si no hay un envío push aceptado; un envío aceptado no confirma que hayas leído la alerta.</p>
+          <p className="text-xs text-muted-foreground">En iPhone, activá el push desde la app instalada en la pantalla de inicio.</p>
           <form className="flex flex-wrap items-end gap-2" onSubmit={e => { e.preventDefault(); addSymbols([ticker]) }}>
-            <Field className="min-w-0 flex-1">
+            <Field className="min-w-48 flex-1">
               <FieldLabel htmlFor="market-symbol">Símbolo a vigilar</FieldLabel>
               <Input id="market-symbol" placeholder="INTC" value={ticker} maxLength={15} onChange={e => setTicker(e.target.value)} disabled={busy || draft.rules.length >= 10} />
             </Field>
@@ -145,7 +138,6 @@ export function MarketMonitorPanel({ symbols }: { symbols: string[] }) {
                 <Input id={`market-${rule.symbol}-${key}`} type="number" inputMode="decimal" min={key === 'dropPercent' ? '0.1' : '0.0001'} max={key === 'dropPercent' ? '100' : '10000000'} step="any" value={rule[key] ?? ''} placeholder="Sin definir" onChange={e => updateRule(index, key, e.target.value)} />
               </Field>)}
             </FieldGroup>
-            <FieldDescription>Stop y objetivo son avisos, no órdenes. Se avisa como máximo una vez por nivel y día. Sin stop definido, sólo se controla la caída diaria.</FieldDescription>
             <Button variant="ghost" size="sm" onClick={() => setDraft({ ...draft, rules: draft.rules.filter((_, i) => i !== index) })}>Quitar {rule.symbol}</Button>
           </fieldset>)}
           <div className="flex flex-wrap gap-2">
@@ -179,9 +171,8 @@ export function MarketMonitorPanel({ symbols }: { symbols: string[] }) {
               {!stock.news.length && <p className="text-sm text-muted-foreground">Sin titulares disponibles en los últimos 3 días.</p>}
             </article>)}
           </section>}
-          <p className="text-xs text-muted-foreground">Revisá la exposición antes de resultados y cambios de proyecciones. Una caída puede ocurrir fuera de horario o entre revisiones; un stop en el broker tampoco garantiza el precio ante un salto de apertura. Estas alertas no predicen cuándo comprar o vender. El trading registrado en esta app es simulado.</p>
+          <p className="text-xs text-muted-foreground">Stop y objetivo son avisos, no órdenes: una caída puede pasar entre revisiones. Se revisa cada 5 minutos, de 04:00 a 20:00 de Nueva York.</p>
         </>}
-      </CardContent>
-    </Card>
+      </div>
   )
 }
